@@ -842,6 +842,12 @@ LRESULT CALLBACK NewMainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       if (bProcess) return lResult;
     }
   }
+  else if (uMsg == AKDN_MAIN_ONSTART_IDLE)
+  {
+    //Re-evaluate conditional rows once startup is complete and documents are loaded
+    if (hToolbar)
+      PostMessage(hToolbarBG, AKDLL_RECREATE, 0, 0);
+  }
   else if (uMsg == AKDN_MAIN_ONFINISH)
   {
     NewMainProcData->NextProc(hWnd, uMsg, wParam, lParam);
@@ -868,9 +874,20 @@ void CALLBACK NewMainProcRet(CWPRETSTRUCT *cwprs)
         goto NextProc;
       if (!xstrcmpiW(pd->wszFunction, L"ContextMenu::Show"))
         goto NextProc;
+      if (!bLockRefresh)
+        PostMessage(hToolbarBG, AKDLL_REFRESH, 0, 0);
     }
-    if (!bLockRefresh)
-      PostMessage(hToolbarBG, AKDLL_REFRESH, 0, 0);
+    else if (cwprs->message == AKDN_FRAME_ACTIVATE && hToolbar)
+    {
+      //Recreate toolbar on document switch so conditional rows (SET(64, If(...))) are re-evaluated
+      if (!bLockRefresh)
+        PostMessage(hToolbarBG, AKDLL_RECREATE, 0, 0);
+    }
+    else
+    {
+      if (!bLockRefresh)
+        PostMessage(hToolbarBG, AKDLL_REFRESH, 0, 0);
+    }
   }
   else if (cwprs->message == WM_ACTIVATE)
   {

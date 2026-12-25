@@ -57,6 +57,15 @@ if ($Stage) {
     foreach ($l in 'Russian.dll', 'English.dll') {
         Copy-Item (Join-Path $root "AkelFiles\Langs\$l") (Join-Path $Stage "AkelFiles\Langs\$l") -Force
     }
+    $tbIni = Join-Path $root 'config\ToolBar.ini'
+    if (Test-Path $tbIni) {
+        Copy-Item $tbIni (Join-Path $Stage 'AkelFiles\Plugs\ToolBar.ini') -Force
+    }
+    $mdIco = Join-Path $root 'AkelFiles\ICO\Markdown'
+    if (Test-Path $mdIco) {
+        New-Item -ItemType Directory -Force (Join-Path $Stage 'AkelFiles\ICO\Markdown') | Out-Null
+        Copy-Item (Join-Path $mdIco '*.ico') (Join-Path $Stage 'AkelFiles\ICO\Markdown') -Force
+    }
     foreach ($d in Get-ChildItem (Join-Path $root 'AkelFiles\Plugs') -Directory) {
         $plugs = Join-Path $d.FullName 'Plugs'
         if (Test-Path $plugs) {

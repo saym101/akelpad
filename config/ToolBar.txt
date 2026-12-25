@@ -1,0 +1,41 @@
+"" Command(4101) Icon("%a\AkelFiles\ICO\File\01.ico")
+"" Command(4103) Icon("%a\AkelFiles\ICO\File\03.ico")
+"" Command(4105) Icon("%a\AkelFiles\ICO\File\07.ico")
+"" Command(4106) Icon("%a\AkelFiles\ICO\File\08.ico")
+SEPARATOR
+"" Command(4108) Icon("%a\AkelFiles\ICO\File\12.ico")
+SEPARATOR
+"" Command(4153) Icon("%a\AkelFiles\ICO\Edit\03.ico")
+"" Command(4154) Icon("%a\AkelFiles\ICO\Edit\04.ico")
+"" Command(4155) Icon("%a\AkelFiles\ICO\Edit\05.ico")
+SEPARATOR
+"" Command(4151) Icon("%a\AkelFiles\ICO\Edit\01.ico")
+"" Command(4152) Icon("%a\AkelFiles\ICO\Edit\02.ico")
+SEPARATOR
+"" Command(4158) Icon("%a\AkelFiles\ICO\Find\01.ico")
+"" Command(4159) Icon("%a\AkelFiles\ICO\Find\02.ico")
+"" Command(4161) Icon("%a\AkelFiles\ICO\Find\03.ico")
+SEPARATOR
+"" Command(4205) Icon("%a\AkelFiles\ICO\View\13.ico")
+"" Command(4204) Icon("%a\AkelFiles\ICO\View\12.ico")
+"" Command(4209) Icon("%a\AkelFiles\ICO\View\04.ico")
+SET(64, If(`Call("Scripts::Main", 4, "EvalCmd.js", 'var f=AkelPad.GetEditFile(0).toLowerCase(); if (f.substr(f.length-3)==String.fromCharCode(46,109,100)) AkelPad.ScriptExitCode(1);')`))
+BREAK
+"Жирный" Call("Scripts::Main", 1, "Markdown.js", "bold") Icon("%a\AkelFiles\ICO\Markdown\bold.ico")
+"Курсив" Call("Scripts::Main", 1, "Markdown.js", "italic") Icon("%a\AkelFiles\ICO\Markdown\italic.ico")
+"Зачёркнутый" Call("Scripts::Main", 1, "Markdown.js", "strike") Icon("%a\AkelFiles\ICO\Markdown\strike.ico")
+"Код" Call("Scripts::Main", 1, "Markdown.js", "code") Icon("%a\AkelFiles\ICO\Markdown\code.ico")
+"Блок кода" Call("Scripts::Main", 1, "Markdown.js", "codeblock") Icon("%a\AkelFiles\ICO\Markdown\codeblock.ico")
+SEPARATOR
+"H1" Call("Scripts::Main", 1, "Markdown.js", "h1") Icon("%a\AkelFiles\ICO\Markdown\h1.ico")
+"H2" Call("Scripts::Main", 1, "Markdown.js", "h2") Icon("%a\AkelFiles\ICO\Markdown\h2.ico")
+"H3" Call("Scripts::Main", 1, "Markdown.js", "h3") Icon("%a\AkelFiles\ICO\Markdown\h3.ico")
+SEPARATOR
+"Список" Call("Scripts::Main", 1, "Markdown.js", "ul") Icon("%a\AkelFiles\ICO\Markdown\ul.ico")
+"Нумерация" Call("Scripts::Main", 1, "Markdown.js", "ol") Icon("%a\AkelFiles\ICO\Markdown\ol.ico")
+"Цитата" Call("Scripts::Main", 1, "Markdown.js", "quote") Icon("%a\AkelFiles\ICO\Markdown\quote.ico")
+SEPARATOR
+"Ссылка" Call("Scripts::Main", 1, "Markdown.js", "link") Icon("%a\AkelFiles\ICO\Markdown\link.ico")
+"Таблица" Call("Scripts::Main", 1, "Markdown.js", "table") Icon("%a\AkelFiles\ICO\Markdown\table.ico")
+"Разделитель" Call("Scripts::Main", 1, "Markdown.js", "hr") Icon("%a\AkelFiles\ICO\Markdown\hr.ico")
+UNSET(64)

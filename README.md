@@ -26,6 +26,17 @@
 ## Отличия от апстрима
 
 - `AkelFiles/Plugs/Coder/Plugs/Coder/`: добавлены `sh.coder`, `md.coder`, `yaml.coder`; в `sh.coder` служебные фолды скрыты из списка CodeFold (остались только `function`).
+- `config/ToolBar.txt` + `config/ToolBar.ini`: компактная панель в одну строку как у Notepad3 (файл, буфер, поиск, масштаб, перенос). Для файлов `.md` автоматически появляется вторая строка форматирования Markdown.
+- `AkelFiles/Plugs/ToolBar/Source/ToolBar.c`: условные ряды (`SET(64, If(...))`) пересчитываются после старта и при переключении документов.
+- `AkelFiles/Plugs/Scripts/Plugs/Scripts/Markdown.js`: форматирование Markdown (жирный, курсив, зачёркнутый, код, блок кода, H1–H3, списки, цитата, ссылка, таблица, разделитель). Скрипт в UTF-16LE.
+- `AkelFiles/ICO/Markdown/`: 14 иконок 16×16 для кнопок Markdown.
+- `scripts/make-toolbar-ini.ps1`, `scripts/make-md-icons.ps1` — генераторы `ToolBar.ini` и иконок.
+
+Проверка скрипта форматирования без AkelPad:
+
+```powershell
+node tests/markdown-script.test.js
+```
 
 ## Структура
 
