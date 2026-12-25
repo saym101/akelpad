@@ -81,6 +81,17 @@ if ($Stage) {
         Copy-Item $ScriptsDll (Join-Path $Stage 'AkelFiles\Plugs\Scripts.dll') -Force
         Write-Host '  Scripts.dll скопирован из готовой x64-сборки'
     }
+    $akelIni = Join-Path $Stage 'AkelPad.ini'
+    if (Test-Path $akelIni) {
+        $iniText = [IO.File]::ReadAllText($akelIni, [Text.Encoding]::Unicode)
+        if ($iniText -notmatch 'MdPreview::Main=') {
+            if ($iniText -match '\[Plugs\]') {
+                $iniText = [regex]::Replace($iniText, '(\[Plugs\]\r?\n)', '${1}MdPreview::Main=65536' + "`r`n", 1)
+                [IO.File]::WriteAllText($akelIni, $iniText, (New-Object Text.UnicodeEncoding($false, $true)))
+                Write-Host '  MdPreview::Main добавлен в [Plugs]'
+            }
+        }
+    }
     Remove-Item (Join-Path $Stage 'AkelFiles\Plugs\Coder\cache') -ErrorAction SilentlyContinue
 }
 
