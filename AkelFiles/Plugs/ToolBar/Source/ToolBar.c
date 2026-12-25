@@ -119,6 +119,7 @@
 #define AKDLL_REFRESH         (WM_USER + 101)
 #define AKDLL_SETUP           (WM_USER + 102)
 #define AKDLL_SELTEXT         (WM_USER + 103)
+#define IDT_RECREATE          0x7A11
 
 #define OF_LISTTEXT       0x1
 #define OF_SETTINGS       0x2
@@ -845,8 +846,8 @@ LRESULT CALLBACK NewMainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
   else if (uMsg == AKDN_MAIN_ONSTART_IDLE)
   {
     //Re-evaluate conditional rows once startup is complete and documents are loaded
-    if (hToolbar)
-      PostMessage(hToolbarBG, AKDLL_RECREATE, 0, 0);
+    if (hToolbarBG)
+      SetTimer(hToolbarBG, IDT_RECREATE, 150, NULL);
   }
   else if (uMsg == AKDN_MAIN_ONFINISH)
   {
@@ -862,9 +863,7 @@ LRESULT CALLBACK NewMainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 void CALLBACK NewMainProcRet(CWPRETSTRUCT *cwprs)
 {
   if (cwprs->message == AKDN_DLLCALL ||
-      cwprs->message == AKDN_DLLUNLOAD ||
-      cwprs->message == AKDN_FRAME_NOWINDOWS ||
-      (cwprs->message == AKDN_FRAME_ACTIVATE && !(cwprs->wParam & FWA_NOVISUPDATE)))
+      cwprs->message == AKDN_DLLUNLOAD)
   {
     if (cwprs->message == AKDN_DLLCALL)
     {
@@ -874,20 +873,18 @@ void CALLBACK NewMainProcRet(CWPRETSTRUCT *cwprs)
         goto NextProc;
       if (!xstrcmpiW(pd->wszFunction, L"ContextMenu::Show"))
         goto NextProc;
-      if (!bLockRefresh)
-        PostMessage(hToolbarBG, AKDLL_REFRESH, 0, 0);
     }
-    else if (cwprs->message == AKDN_FRAME_ACTIVATE && hToolbar)
-    {
-      //Recreate toolbar on document switch so conditional rows (SET(64, If(...))) are re-evaluated
-      if (!bLockRefresh)
-        PostMessage(hToolbarBG, AKDLL_RECREATE, 0, 0);
-    }
-    else
-    {
-      if (!bLockRefresh)
-        PostMessage(hToolbarBG, AKDLL_REFRESH, 0, 0);
-    }
+    if (!bLockRefresh)
+      PostMessage(hToolbarBG, AKDLL_REFRESH, 0, 0);
+  }
+  else if (cwprs->message == AKDN_FRAME_NOWINDOWS ||
+           (cwprs->message == AKDN_FRAME_ACTIVATE && !(cwprs->wParam & FWA_NOVISUPDATE)) ||
+           cwprs->message == AKDN_OPENDOCUMENT_FINISH ||
+           cwprs->message == AKDN_POSTDOCUMENT_FINISH)
+  {
+    //Delayed recreation: conditional rows (SET(64, If(...))) must be evaluated when active document is already set
+    if (!bLockRefresh && hToolbarBG)
+      SetTimer(hToolbarBG, IDT_RECREATE, 150, NULL);
   }
   else if (cwprs->message == WM_ACTIVATE)
   {
@@ -940,6 +937,12 @@ LRESULT CALLBACK ToolbarBGProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
     DestroyToolbarWindow(FALSE);
     CreateToolbarWindow();
     SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
+  }
+  else if (uMsg == WM_TIMER && wParam == IDT_RECREATE)
+  {
+    KillTimer(hWnd, IDT_RECREATE);
+    if (hToolbar)
+      PostMessage(hWnd, AKDLL_RECREATE, 0, 0);
   }
   else if (uMsg == AKDLL_REFRESH)
   {
