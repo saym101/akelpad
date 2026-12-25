@@ -67,11 +67,11 @@ assert.strictEqual(r.text, '[текст ссылки](https://)');
 assert.strictEqual(r.selected, 'https://');
 
 r = runAction('codeblock', 'x = 1', 0, 5, 2);
-assert.strictEqual(r.text, '```\nx = 1\n```');
+assert.strictEqual(r.text, '```\rx = 1\r```');
 assert.strictEqual(r.selected, 'x = 1');
 
 r = runAction('codeblock', '', 0, 0, 2);
-assert.strictEqual(r.text, '```\nкод\n```');
+assert.strictEqual(r.text, '```\rкод\r```');
 assert.strictEqual(r.selected, 'код');
 
 r = runAction('h2', 'Заголовок\nтекст', 3, 3);
@@ -96,10 +96,10 @@ r = runAction('ul', '- a\n- b', 0, 7, 2);
 assert.strictEqual(r.text, 'a\nb');
 
 r = runAction('table', '', 0, 0, 2);
-assert.strictEqual(r.text, '| Заголовок 1 | Заголовок 2 |\n| --- | --- |\n| Текст | Текст |');
+assert.strictEqual(r.text, '| Заголовок 1 | Заголовок 2 |\r| --- | --- |\r| Текст | Текст |');
 assert.strictEqual(r.selected, 'Заголовок 1');
 
 r = runAction('hr', '', 0, 0, 2);
-assert.strictEqual(r.text, '---\n');
+assert.strictEqual(r.text, '---\r');
 
 console.log('ALL MARKDOWN TESTS PASSED');

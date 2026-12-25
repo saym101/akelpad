@@ -97,6 +97,11 @@ static LRESULT CALLBACK DockProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         return 0;
     }
     if (msg == WM_ERASEBKGND) return 1;
+    if (msg == WM_SETFOCUS) {
+        HWND hEdit = (HWND)SendMessage(hMainWnd, AKD_GETFRAMEINFO, FI_WNDEDIT, 0);
+        if (hEdit) SetFocus(hEdit);
+        return 0;
+    }
     if (msg == WM_DESTROY) {
         KillTimer(hwnd, TIMER_ID_PREVIEW);
         return 0;
@@ -273,10 +278,13 @@ static void UpdatePreview(void)
             if (hash != dwLastHash || hLastEdit != hEdit || !bLastMd) {
                 wchar_t *html = md_render_document(text, len);
                 if (html) {
+                    HWND hFocusBefore = GetFocus();
                     if (ShowHtml(html)) {
                         dwLastHash = hash;
                         hLastEdit = hEdit;
                         bLastMd = TRUE;
+                        // document.write may activate WebBrowser; keep keyboard focus in the editor
+                        if (hFocusBefore == hEdit && GetFocus() != hEdit) SetFocus(hEdit);
                     }
                     md_free(html);
                 }
