@@ -1,0 +1,17 @@
+# Сборочные артефакты (MinGW / MSVC)
+*.o
+*.obj
+*.exe
+*.dll
+*.res
+*.lib
+*.exp
+*.ilk
+*.pdb
+*.a
+*.stackdump
+
+# Локальные сборки и стенды
+/build/
+/dist/
+*.log
