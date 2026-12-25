@@ -11,6 +11,11 @@
 #define DOCK_WIDTH 380
 #define DOCK_HEIGHT 600
 
+#ifndef AEM_GETLINENUMBER
+#define AEM_GETLINENUMBER (WM_USER + 2105)
+#endif
+#define AEGL_CARETLINE 3
+
 typedef BOOL (WINAPI *PFN_AtlAxWinInit)(void);
 typedef HRESULT (WINAPI *PFN_AtlAxGetControl)(HWND, IUnknown **);
 
@@ -30,6 +35,8 @@ static BOOL bDockShown = FALSE;
 static HWND hLastEdit = NULL;
 static DWORD dwLastHash = 0;
 static BOOL bLastMd = FALSE;
+static int nLastCaretLine = -1;
+static BOOL bNeedScroll = FALSE;
 
 static void InitCommon(PLUGINDATA *pd);
 static void InitMain(void);
@@ -151,7 +158,7 @@ static BOOL CreateDock(void)
     SendMessage(hMainWnd, AKD_DOCK, DK_SUBCLASS, (LPARAM)lpDock);
     lpDock->dwFlags |= DKF_HIDDEN;
     bDockShown = FALSE;
-    SetTimer(hWndDock, TIMER_ID_PREVIEW, 400, NULL);
+    SetTimer(hWndDock, TIMER_ID_PREVIEW, 250, NULL);
     return TRUE;
 }
 
@@ -230,11 +237,65 @@ static BOOL ShowHtml(const wchar_t *html)
     return SUCCEEDED(hr);
 }
 
+static BOOL ScrollPreviewToLine(int line)
+{
+    IDispatch *disp = NULL;
+    IHTMLDocument2 *doc = NULL;
+    IHTMLDocument3 *doc3 = NULL;
+    IHTMLElement *el = NULL;
+    IHTMLElement *bodyEl = NULL;
+    IHTMLElement2 *body2 = NULL;
+    BOOL ok = FALSE;
+
+    if (!lpBrowser || line < 0) return FALSE;
+    if (FAILED(IWebBrowser2_get_Document(lpBrowser, &disp)) || !disp) return FALSE;
+    if (SUCCEEDED(IDispatch_QueryInterface(disp, &IID_IHTMLDocument2, (void **)&doc)) && doc) {
+        if (SUCCEEDED(IDispatch_QueryInterface(disp, &IID_IHTMLDocument3, (void **)&doc3)) && doc3) {
+            int l;
+            for (l = line; l >= 0; l--) {
+                wchar_t id[32];
+                BSTR bid;
+                wsprintfW(id, L"mdl_%d", l);
+                bid = SysAllocString(id);
+                el = NULL;
+                if (bid && SUCCEEDED(IHTMLDocument3_getElementById(doc3, bid, &el)) && el) {
+                    SysFreeString(bid);
+                    break;
+                }
+                if (bid) SysFreeString(bid);
+                el = NULL;
+            }
+            if (el) {
+                long top = 0, height = 0, clientH = 0, target = 0;
+                IHTMLElement_get_offsetTop(el, &top);
+                IHTMLElement_get_offsetHeight(el, &height);
+                if (SUCCEEDED(IHTMLDocument2_get_body(doc, &bodyEl)) && bodyEl) {
+                    if (SUCCEEDED(IHTMLElement_QueryInterface(bodyEl, &IID_IHTMLElement2, (void **)&body2)) && body2) {
+                        IHTMLElement2_get_clientHeight(body2, &clientH);
+                        target = top - clientH / 2 + height / 2;
+                        if (target < 0) target = 0;
+                        IHTMLElement2_put_scrollTop(body2, target);
+                        IHTMLElement2_Release(body2);
+                        ok = TRUE;
+                    }
+                    IHTMLElement_Release(bodyEl);
+                }
+                IHTMLElement_Release(el);
+            }
+            IHTMLDocument3_Release(doc3);
+        }
+        IHTMLDocument2_Release(doc);
+    }
+    IDispatch_Release(disp);
+    return ok;
+}
+
 static void UpdatePreview(void)
 {
     HWND hEdit;
     const wchar_t *file;
     BOOL isMd;
+    int nCaretLine = 0;
 
     if (!lpDock || !hMainWnd) return;
 
@@ -251,13 +312,18 @@ static void UpdatePreview(void)
         hLastEdit = NULL;
         dwLastHash = 0;
         bLastMd = FALSE;
+        nLastCaretLine = -1;
+        bNeedScroll = FALSE;
         return;
     }
+
+    nCaretLine = (int)SendMessage(hEdit, AEM_GETLINENUMBER, (WPARAM)AEGL_CARETLINE, 0);
 
     if (!bDockShown) {
         SendMessage(hMainWnd, AKD_DOCK, DK_SHOW, (LPARAM)lpDock);
         bDockShown = TRUE;
         SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
+        bNeedScroll = TRUE;
     }
 
     if (hWndDock) {
@@ -283,6 +349,7 @@ static void UpdatePreview(void)
                         dwLastHash = hash;
                         hLastEdit = hEdit;
                         bLastMd = TRUE;
+                        bNeedScroll = TRUE;
                         // document.write may activate WebBrowser; keep keyboard focus in the editor
                         if (hFocusBefore == hEdit && GetFocus() != hEdit) SetFocus(hEdit);
                     }
@@ -290,6 +357,14 @@ static void UpdatePreview(void)
                 }
             }
             SendMessage(hMainWnd, AKD_FREETEXT, 0, (LPARAM)gtr.pText);
+        }
+        if (bNeedScroll || nCaretLine != nLastCaretLine) {
+            if (ScrollPreviewToLine(nCaretLine)) {
+                nLastCaretLine = nCaretLine;
+                bNeedScroll = FALSE;
+            } else {
+                bNeedScroll = TRUE;
+            }
         }
     }
 }
@@ -323,6 +398,8 @@ static void UninitMain(void)
     hLastEdit = NULL;
     dwLastHash = 0;
     bLastMd = FALSE;
+    nLastCaretLine = -1;
+    bNeedScroll = FALSE;
     if (hMainWnd) SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
     bInitMain = FALSE;
 }

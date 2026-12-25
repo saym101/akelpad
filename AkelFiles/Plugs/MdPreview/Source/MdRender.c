@@ -44,6 +44,19 @@ static void buf_putc(Buf *b, wchar_t c)
     buf_putn(b, &c, 1);
 }
 
+static void buf_put_int(Buf *b, int v)
+{
+    wchar_t tmp[24];
+    int n = 0;
+    unsigned int uv;
+    if (v < 0) { buf_putc(b, L'-'); uv = (unsigned int)(-v); } else uv = (unsigned int)v;
+    do {
+        tmp[n++] = (wchar_t)(L'0' + (uv % 10));
+        uv /= 10;
+    } while (uv);
+    while (n--) buf_putc(b, tmp[n]);
+}
+
 static void escape_range(Buf *b, const wchar_t *s, int n)
 {
     int i;
@@ -375,7 +388,14 @@ static void render_inline(Buf *out, const wchar_t *s, int n)
     }
 }
 
-static void render_blocks(Buf *out, const wchar_t *src, int len)
+static void put_anchor(Buf *out, int line)
+{
+    buf_puts(out, L" id=\"mdl_");
+    buf_put_int(out, line);
+    buf_putc(out, L'"');
+}
+
+static void render_blocks(Buf *out, const wchar_t *src, int len, int lineBase)
 {
     int count = 0, i = 0;
     Line *lines = split_lines(src, len, &count);
@@ -394,11 +414,16 @@ static void render_blocks(Buf *out, const wchar_t *src, int len)
             int fcnt;
             if (fence_info(s, n, &fch, &fcnt)) {
                 int first = 1;
+                buf_puts(out, L"<pre");
+                put_anchor(out, lineBase + i);
+                buf_puts(out, L"><code>");
                 i++;
-                buf_puts(out, L"<pre><code>");
                 while (i < count) {
                     if (fence_close(lines[i].s, lines[i].len, fch, fcnt)) { i++; break; }
                     if (!first) buf_putc(out, L'\n');
+                    buf_puts(out, L"<span");
+                    put_anchor(out, lineBase + i);
+                    buf_puts(out, L"></span>");
                     escape_range(out, lines[i].s, lines[i].len);
                     first = 0;
                     i++;
@@ -413,6 +438,7 @@ static void render_blocks(Buf *out, const wchar_t *src, int len)
             if (heading_info(s, n, &level, &c, &clen)) {
                 buf_puts(out, L"<h");
                 buf_putc(out, (wchar_t)(L'0' + level));
+                put_anchor(out, lineBase + i);
                 buf_putc(out, L'>');
                 render_inline(out, c, clen);
                 buf_puts(out, L"</h");
@@ -424,19 +450,22 @@ static void render_blocks(Buf *out, const wchar_t *src, int len)
         }
 
         if (is_hr(s, n)) {
-            buf_puts(out, L"<hr>\n");
+            buf_puts(out, L"<hr");
+            put_anchor(out, lineBase + i);
+            buf_puts(out, L">\n");
             i++;
             continue;
         }
 
         if (quote_prefix(s, n, &c, &clen)) {
             Buf qb = {0}, inner = {0};
+            int quoteStart = i;
             while (i < count && quote_prefix(lines[i].s, lines[i].len, &c, &clen)) {
                 buf_putn(&qb, c, (size_t)clen);
                 buf_putc(&qb, L'\n');
                 i++;
             }
-            render_blocks(&inner, qb.p ? qb.p : L"", (int)qb.len);
+            render_blocks(&inner, qb.p ? qb.p : L"", (int)qb.len, lineBase + quoteStart);
             buf_puts(out, L"<blockquote>");
             buf_putn(out, inner.p ? inner.p : L"", inner.len);
             buf_puts(out, L"</blockquote>\n");
@@ -449,11 +478,15 @@ static void render_blocks(Buf *out, const wchar_t *src, int len)
             buf_puts(out, L"<ul>\n");
             while (i < count && ul_prefix(lines[i].s, lines[i].len, &c, &clen, &task)) {
                 if (task) {
-                    buf_puts(out, L"<li class=\"task\"><input type=\"checkbox\" disabled");
+                    buf_puts(out, L"<li class=\"task\"");
+                    put_anchor(out, lineBase + i);
+                    buf_puts(out, L"><input type=\"checkbox\" disabled");
                     if (task == 2) buf_puts(out, L" checked");
                     buf_puts(out, L"> ");
                 } else {
-                    buf_puts(out, L"<li>");
+                    buf_puts(out, L"<li");
+                    put_anchor(out, lineBase + i);
+                    buf_puts(out, L">");
                 }
                 render_inline(out, c, clen);
                 buf_puts(out, L"</li>\n");
@@ -466,7 +499,9 @@ static void render_blocks(Buf *out, const wchar_t *src, int len)
         if (ol_prefix(s, n, &c, &clen)) {
             buf_puts(out, L"<ol>\n");
             while (i < count && ol_prefix(lines[i].s, lines[i].len, &c, &clen)) {
-                buf_puts(out, L"<li>");
+                buf_puts(out, L"<li");
+                put_anchor(out, lineBase + i);
+                buf_puts(out, L">");
                 render_inline(out, c, clen);
                 buf_puts(out, L"</li>\n");
                 i++;
@@ -481,11 +516,17 @@ static void render_blocks(Buf *out, const wchar_t *src, int len)
             int tl;
             buf_puts(out, L"<p>");
             trim_range(s, n, &t, &tl);
+            buf_puts(out, L"<span");
+            put_anchor(out, lineBase + i);
+            buf_puts(out, L"></span>");
             render_inline(out, t, tl);
             i++;
             while (i < count && !is_block_start(lines[i].s, lines[i].len)) {
                 buf_puts(out, L"<br>");
                 trim_range(lines[i].s, lines[i].len, &t, &tl);
+                buf_puts(out, L"<span");
+                put_anchor(out, lineBase + i);
+                buf_puts(out, L"></span>");
                 render_inline(out, t, tl);
                 i++;
             }
@@ -518,7 +559,7 @@ wchar_t *md_render_document(const wchar_t *src, int len)
 {
     Buf out = {0};
     buf_puts(&out, CSS_HEAD);
-    if (src && len > 0) render_blocks(&out, src, len);
+    if (src && len > 0) render_blocks(&out, src, len, 0);
     buf_puts(&out, L"</body></html>");
     if (!out.p) {
         out.p = (wchar_t *)malloc(sizeof(wchar_t));

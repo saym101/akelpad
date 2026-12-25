@@ -19,7 +19,7 @@ else
   RES = windres.exe
   STRIP = strip.exe
 endif
-CFLAGS = -Os -g0 -Werror -Wchar-subscripts -Wcomment -Wformat -Wreturn-type -Wsign-compare -Wswitch -Wtrigraphs -Wuninitialized -Wunknown-pragmas -Wunused-function -Wunused-label -Wunused-value -Wunused-variable
+CFLAGS = -Os -g0 -Werror -Wchar-subscripts -Wcomment -Wformat -Wreturn-type -Wsign-compare -Wswitch -Wtrigraphs -Wuninitialized -Wunknown-pragmas -Wunused-function -Wunused-label -Wunused-value -Wunused-variable -fno-strict-aliasing
 LDFLAGS = -shared -static-libgcc -lkernel32 -luser32 -lgdi32 -lcomctl32 -ladvapi32 -lole32 -lshell32 -luuid
 DEFINES = -D CINTERFACE
 

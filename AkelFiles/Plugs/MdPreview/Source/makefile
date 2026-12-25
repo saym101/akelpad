@@ -19,7 +19,7 @@ else
   RES = windres.exe
   STRIP = strip.exe
 endif
-CFLAGS = -Os -g0 -Wall -Wno-unused-parameter -I../../Coder/Source
+CFLAGS = -Os -g0 -Wall -Wno-unused-parameter -I../../Coder/Source -fno-strict-aliasing
 LDFLAGS = -shared -static-libgcc -lkernel32 -luser32 -lgdi32 -lcomdlg32 -lcomctl32 -lole32 -loleaut32 -luuid
 DEFINES = -D CINTERFACE -D COBJMACROS
 

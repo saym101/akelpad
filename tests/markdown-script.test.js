@@ -102,4 +102,12 @@ assert.strictEqual(r.selected, 'Заголовок 1');
 r = runAction('hr', '', 0, 0, 2);
 assert.strictEqual(r.text, '---\r');
 
+r = runAction('ol', '1. a\nb', 5, 6, 2);
+assert.strictEqual(r.text, '1. a\n2. b');
+
+r = runAction('ol', '1. a\n1. b\n1. c', 0, 14, 2);
+assert.strictEqual(r.text, '1. a\n2. b\n3. c');
+
+r = runAction('ol', '1. a\n2. b\nc', 10, 11, 2);
+assert.strictEqual(r.text, '1. a\n2. b\n3. c');
 console.log('ALL MARKDOWN TESTS PASSED');

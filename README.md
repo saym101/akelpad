@@ -30,7 +30,8 @@
 - `AkelFiles/Plugs/ToolBar/Source/ToolBar.c`: условные ряды (`SET(64, If(...))`) пересчитываются после старта и при переключении документов.
 - `AkelFiles/Plugs/Scripts/Plugs/Scripts/Markdown.js`: форматирование Markdown (жирный, курсив, зачёркнутый, код, блок кода, H1–H3, списки, цитата, ссылка, таблица, разделитель). Скрипт в UTF-16LE.
 - `AkelFiles/ICO/Markdown/`: 14 иконок 16×16 для кнопок Markdown.
-- `AkelFiles/Plugs/MdPreview/`: плагин предпросмотра Markdown (dock-панель слева, встроенный WebBrowser/IE, обновление по таймеру 400 мс). Показывается только для `.md`/`.markdown`/`.mdown`/`.mkdn`; для остальных файлов скрывается.
+- `AkelFiles/Plugs/MdPreview/`: плагин предпросмотра Markdown (dock-панель слева, встроенный WebBrowser/IE, обновление по таймеру 250 мс). Показывается только для `.md`/`.markdown`/`.mdown`/`.mkdn`; для остальных файлов скрывается. Превью синхронизировано с курсором: строка под курсором прокручивается в центр панели.
+- Во всех makefile плагинов добавлен `-fno-strict-aliasing`: без него GCC 16 ломал разбор параметров `MethodFunc.h` (не работали кнопки ToolBar с `Command(...)` и пункты меню ContextMenu).
 - `scripts/make-toolbar-ini.ps1`, `scripts/make-md-icons.ps1` — генераторы `ToolBar.ini` и иконок.
 
 Проверка скрипта форматирования без AkelPad:
