@@ -423,8 +423,9 @@ static void render_blocks(Buf *out, const wchar_t *src, int len, int lineBase)
                     if (!first) buf_putc(out, L'\n');
                     buf_puts(out, L"<span");
                     put_anchor(out, lineBase + i);
-                    buf_puts(out, L"></span>");
+                    buf_puts(out, L">");
                     escape_range(out, lines[i].s, lines[i].len);
+                    buf_puts(out, L"</span>");
                     first = 0;
                     i++;
                 }
@@ -518,16 +519,18 @@ static void render_blocks(Buf *out, const wchar_t *src, int len, int lineBase)
             trim_range(s, n, &t, &tl);
             buf_puts(out, L"<span");
             put_anchor(out, lineBase + i);
-            buf_puts(out, L"></span>");
+            buf_puts(out, L">");
             render_inline(out, t, tl);
+            buf_puts(out, L"</span>");
             i++;
             while (i < count && !is_block_start(lines[i].s, lines[i].len)) {
                 buf_puts(out, L"<br>");
                 trim_range(lines[i].s, lines[i].len, &t, &tl);
                 buf_puts(out, L"<span");
                 put_anchor(out, lineBase + i);
-                buf_puts(out, L"></span>");
+                buf_puts(out, L">");
                 render_inline(out, t, tl);
+                buf_puts(out, L"</span>");
                 i++;
             }
             buf_puts(out, L"</p>\n");

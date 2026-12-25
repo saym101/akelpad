@@ -10,11 +10,13 @@
 #define TIMER_ID_PREVIEW 1
 #define DOCK_WIDTH 380
 #define DOCK_HEIGHT 600
+#define DOCK_RESIZE_EDGE 6
 
 #ifndef AEM_GETLINENUMBER
 #define AEM_GETLINENUMBER (WM_USER + 2105)
 #endif
 #define AEGL_CARETLINE 3
+#define AEGL_UNWRAPLINEFROMRICHOFFSET 21
 
 typedef BOOL (WINAPI *PFN_AtlAxWinInit)(void);
 typedef HRESULT (WINAPI *PFN_AtlAxGetControl)(HWND, IUnknown **);
@@ -96,7 +98,49 @@ static BOOL IsMarkdownFile(const wchar_t *path)
 static LRESULT CALLBACK DockProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     if (msg == WM_SIZE) {
-        if (hWndAx) MoveWindow(hWndAx, 0, 0, LOWORD(lParam), HIWORD(lParam), TRUE);
+        int w = LOWORD(lParam) - DOCK_RESIZE_EDGE;
+        if (w < 0) w = 0;
+        if (hWndAx) MoveWindow(hWndAx, 0, 0, w, HIWORD(lParam), TRUE);
+        InvalidateRect(hwnd, NULL, TRUE);
+        return 0;
+    }
+    if (msg == WM_PAINT) {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hwnd, &ps);
+        RECT rc;
+        GetClientRect(hwnd, &rc);
+        if (rc.right - rc.left > DOCK_RESIZE_EDGE) {
+            RECT strip, dot;
+            int cx, cy, k;
+            HBRUSH br, dotBr;
+            HPEN pen;
+            HGDIOBJ oldPen;
+            strip.left = rc.right - DOCK_RESIZE_EDGE;
+            strip.top = rc.top;
+            strip.right = rc.right;
+            strip.bottom = rc.bottom;
+            br = CreateSolidBrush(RGB(238, 241, 245));
+            FillRect(hdc, &strip, br);
+            DeleteObject(br);
+            pen = CreatePen(PS_SOLID, 1, RGB(203, 209, 217));
+            oldPen = SelectObject(hdc, pen);
+            MoveToEx(hdc, strip.left, rc.top, NULL);
+            LineTo(hdc, strip.left, rc.bottom);
+            SelectObject(hdc, oldPen);
+            DeleteObject(pen);
+            dotBr = CreateSolidBrush(RGB(140, 150, 165));
+            cx = strip.left + DOCK_RESIZE_EDGE / 2 - 1;
+            cy = (rc.top + rc.bottom) / 2;
+            for (k = -1; k <= 1; k++) {
+                dot.left = cx;
+                dot.top = cy + k * 9 - 1;
+                dot.right = cx + 3;
+                dot.bottom = cy + k * 9 + 2;
+                FillRect(hdc, &dot, dotBr);
+            }
+            DeleteObject(dotBr);
+        }
+        EndPaint(hwnd, &ps);
         return 0;
     }
     if (msg == WM_TIMER) {
@@ -180,9 +224,12 @@ static BOOL EnsureBrowser(void)
     }
     if (!hWndAx) {
         RECT rc;
+        int w;
         GetClientRect(hWndDock, &rc);
+        w = rc.right - rc.left - DOCK_RESIZE_EDGE;
+        if (w < 0) w = 0;
         hWndAx = CreateWindowExW(0, L"AtlAxWin", L"Shell.Explorer.2", WS_CHILD | WS_VISIBLE,
-                                 0, 0, rc.right - rc.left, rc.bottom - rc.top, hWndDock, (HMENU)1, hInstanceDLL, NULL);
+                                 0, 0, w, rc.bottom - rc.top, hWndDock, (HMENU)1, hInstanceDLL, NULL);
         if (!hWndAx) return FALSE;
     }
     if (FAILED(pAtlAxGetControl(hWndAx, &unk)) || !unk) return FALSE;
@@ -266,13 +313,18 @@ static BOOL ScrollPreviewToLine(int line)
                 el = NULL;
             }
             if (el) {
-                long top = 0, height = 0, clientH = 0, target = 0;
-                IHTMLElement_get_offsetTop(el, &top);
-                IHTMLElement_get_offsetHeight(el, &height);
+                long cur = 0, height = 0, clientH = 0, target = 0;
+                VARIANT vTop;
+                VariantInit(&vTop);
+                vTop.vt = VT_BOOL;
+                vTop.boolVal = VARIANT_TRUE;
+                IHTMLElement_scrollIntoView(el, vTop);
                 if (SUCCEEDED(IHTMLDocument2_get_body(doc, &bodyEl)) && bodyEl) {
                     if (SUCCEEDED(IHTMLElement_QueryInterface(bodyEl, &IID_IHTMLElement2, (void **)&body2)) && body2) {
+                        IHTMLElement_get_offsetHeight(el, &height);
+                        IHTMLElement2_get_scrollTop(body2, &cur);
                         IHTMLElement2_get_clientHeight(body2, &clientH);
-                        target = top - clientH / 2 + height / 2;
+                        target = cur - clientH / 2 + height / 2;
                         if (target < 0) target = 0;
                         IHTMLElement2_put_scrollTop(body2, target);
                         IHTMLElement2_Release(body2);
@@ -317,7 +369,7 @@ static void UpdatePreview(void)
         return;
     }
 
-    nCaretLine = (int)SendMessage(hEdit, AEM_GETLINENUMBER, (WPARAM)AEGL_CARETLINE, 0);
+    nCaretLine = (int)SendMessage(hEdit, AEM_GETLINENUMBER, (WPARAM)AEGL_UNWRAPLINEFROMRICHOFFSET, (LPARAM)-1);
 
     if (!bDockShown) {
         SendMessage(hMainWnd, AKD_DOCK, DK_SHOW, (LPARAM)lpDock);
