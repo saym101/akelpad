@@ -25,7 +25,10 @@
 
 ## Отличия от апстрима
 
-- `AkelFiles/Plugs/Coder/Plugs/Coder/`: добавлены `sh.coder`, `md.coder`, `yaml.coder`; в `sh.coder` служебные фолды скрыты из списка CodeFold (остались только `function`).
+- `AkelFiles/Plugs/Coder/Plugs/Coder/`: добавлены `sh.coder`, `md.coder`, `yaml.coder`, `csv.coder`, `conf.coder`, `log.coder`; в `sh.coder` служебные фолды скрыты из списка CodeFold (остались только `function`). В `md.coder` заголовки подсвечиваются и сворачиваются как после пробела, так и после табуляции.
+- Для больших логов в `Coder.ini` стенда увеличено `CharsLimit` (до 20 000 000 символов), иначе файлы больше 1 млн символов остаются без подсветки.
+- В `AkelPad.ini` стенда включено `SingleOpenProgram=1` (при `MDI=1`): файлы, открываемые из Проводника или командной строки, открываются во вкладках уже запущенного AkelPad, а не в новых окнах.
+- `scripts/shell/install_shell64.cmd` и `uninstall_shell64.cmd` (копируются в папку рядом с `AkelPad.exe`): добавляют/удаляют пункт «Open in AkelPad» в контекстное меню файлов и «Open AkelPad here» для фона папок (HKCU, без прав администратора).
 - `config/ToolBar.txt` + `config/ToolBar.ini`: компактная панель в одну строку как у Notepad3 (файл, буфер, поиск, масштаб, перенос). Для файлов `.md` автоматически появляется вторая строка форматирования Markdown.
 - `AkelFiles/Plugs/ToolBar/Source/ToolBar.c`: условные ряды (`SET(64, If(...))`) пересчитываются после старта и при переключении документов.
 - `AkelFiles/Plugs/Scripts/Plugs/Scripts/Markdown.js`: форматирование Markdown (жирный, курсив, зачёркнутый, код, блок кода, H1–H3, списки, цитата, ссылка, таблица, разделитель). Скрипт в UTF-16LE.

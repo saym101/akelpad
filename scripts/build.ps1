@@ -81,6 +81,10 @@ if ($Stage) {
         Copy-Item $ScriptsDll (Join-Path $Stage 'AkelFiles\Plugs\Scripts.dll') -Force
         Write-Host '  Scripts.dll скопирован из готовой x64-сборки'
     }
+    $shellDir = Join-Path $root 'scripts\shell'
+    if (Test-Path $shellDir) {
+        Copy-Item (Join-Path $shellDir '*.cmd') $Stage -Force
+    }
     $akelIni = Join-Path $Stage 'AkelPad.ini'
     if (Test-Path $akelIni) {
         $iniText = [IO.File]::ReadAllText($akelIni, [Text.Encoding]::Unicode)
