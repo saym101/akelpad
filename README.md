@@ -1,59 +1,145 @@
-# AkelPad (форк)
+# AkelPad Fork — «Блокнот для .md и не только»
 
-Личный форк текстового редактора AkelPad для Windows.
+[Русский](#русский) · [English](#english)
 
-- База: SVN trunk `r4554` (версия 4.10.0 dev, 04.12.2026), исходники с `https://svn.code.sf.net/p/akelpad/codesvn/trunk/akelpad_4/`
-- Лицензия: BSD (см. исходный проект)
-- Цель: быстрый лёгкий редактор для `.txt`/`.md`, плюс Markdown-превью, панель форматирования, diff, проверка YAML, просмотр XML-деревом
+---
 
-## Сборка (x64, MinGW-w64)
+## Русский
 
-Нужен w64devkit (GCC + make): путь по умолчанию `C:\Dev\tools\w64devkit\w64devkit\bin`.
+Личный лёгкий форк текстового редактора **AkelPad** для Windows: быстрый запуск, минимум памяти, `.txt` / `.md` и код, без Electron и тяжёлых библиотек.
+
+> **В основе — честно спизженный AkelPad** 😄  
+> Исходный проект: [AkelPad](https://sourceforge.net/projects/akelpad/), SVN trunk `r4554` (4.10.0 dev, 04.12.2026), лицензия **BSD** (см. исходные файлы и сайт проекта). Всё, что ниже, — наши доработки поверх него.
+
+### Что добавлено и изменено
+
+- **Markdown-панель форматирования** — вторая строка инструментов для `.md` (жирный, курсив, зачёркнутый, код, блок кода, H1–H3, списки, цитата, ссылка, таблица, разделитель). Скрипт: `AkelFiles/Plugs/Scripts/Plugs/Scripts/Markdown.js`.
+- **Единая правая панель `SidePanel`** с вкладками внизу: **Файлы · Просмотр · XML · YAML · Структура**.
+  - `Просмотр` — встроенный предпросмотр Markdown (WebBrowser/IE), синхронизирован с курсором по строке; открывается только по кнопке/вкладке, при переключении документа закрывается.
+  - `XML` — дерево XML: элементы с атрибутами, текст, комментарии, `CDATA`, `<?...?>`, `<!DOCTYPE>`; клик по узлу переводит курсор в редактор, курсор в тексте выделяет узел.
+  - `YAML` — проверка активного `.yaml`/`.yml`: отступы, табуляция, дубликаты ключей, кавычки/скобки, двоеточия в значениях, блочные скаляры, flow-коллекции; ошибки со строкой/столбцом, клик переводит к месту ошибки; предупреждение о CRLF.
+  - `Структура` — список функций/заголовков по данным `AEM_GETFOLDSTACK` (CodeFold), клик переходит к строке; все уровни раскрыты.
+  - `Файлы` — дерево проекта или папки текущего файла (полный путь в корне дерева). Папки + `.md`; файлы, не указанные ссылками в корневом `INDEX.md`, помечаются иконкой.
+- **Проекты и `INDEX.md`** — `Файл → Открыть проект…` и кнопка на панели. При выборе папки открывается корневой `INDEX.md` (или предлагается создать его с заголовком `# <имя папки>` и курсором на 3-й строке). Автосоздаётся только корневой `INDEX.md`; содержимое без согласия не меняется. В контекстном меню дерева: «Открыть как проект», «Добавить в избранное», «Открыть», «Обновить», «Открыть папку в Проводнике».
+- **Избранное** поддерживает и файлы, и папки проектов: выбор папки в избранном открывает её как проект.
+- **Автовыбор вкладки по расширению**: `.md` → «Структура», `.xml` и родственные → «XML», `.yaml`/`.yml` → «YAML». Для обычных текстовых файлов вне проекта панель скрывается; при закрытии последнего документа тоже. Кнопка «Показать/скрыть боковую панель» — в конце основной панели инструментов.
+- **Diff** — сравнение активной вкладки с вкладкой слева прямо в окне редактора (двухколоночный HTML-просмотр, общая прокрутка, номера строк, подсветка различий); ведущие отступы игнорируются. Кнопка в основной панели.
+- **Подсветка и CodeFold**: `md.coder` (заголовки `#`–`######` различаются цветом/фоном/начертанием, работают и с пробелом, и с табуляцией), `sh.coder` (POSIX-функции), `yaml.coder`, `csv.coder`, `conf.coder`, `log.coder`, `txt.coder`; тема `Fork Light` (`scripts/coder-vivid-theme.py`).
+- **Запуск во внешней программе** — кнопка «Запустить в связанной программе» (`RunFile.dll`): `ShellExecute` по системному сопоставлению (`.bat`/`.cmd` → консоль, `.html` → браузер и т.д.); при изменённом файле предлагает сохранить.
+- **Копирование с LF** — кнопка «Копировать в буфер с LF (для Linux)» (`CopyLF.js`): выделение или весь документ копируется с Unix-переводами строк, без `\r`.
+- **Один экземпляр и вкладки**: `SingleOpenProgram=1`, `SingleOpenFile=1` — файлы открываются вкладками в одном окне, повторное открытие активирует существующую вкладку.
+- **Пропавший файл**: если файл удалён или переименована его папка, вкладка остаётся, на иконке появляется красная точка; `Ctrl+S` пересоздаёт файл по тому же пути; при закрытии предлагается сохранить.
+- **Сохранение нового файла**: имя подставляется из первой строки (отбрасывается всё до первой буквы, недопустимые символы заменяются пробелами, имя без расширения ограничено 20 символами, добавляется `.md`); новые файлы — UTF-8 без BOM; расширение по умолчанию — `.md`.
+- **Контекстное меню Проводника**: `scripts/shell/install_shell64.cmd` / `uninstall_shell64.cmd` — «Open in AkelPad» для файлов и «Open AkelPad here» для фона папки (HKCU, без администратора).
+
+### Сборка (x64, MinGW-w64)
+
+Нужен портативный [w64devkit](https://github.com/skeeto/w64devkit) (GCC + make). Путь по умолчанию: `C:\Dev\tools\w64devkit\w64devkit\bin`. PowerShell 5+, Node.js — только для теста скрипта Markdown.
 
 ```powershell
 .\scripts\build.ps1
 ```
 
-Собрать и обновить тестовый портативный стенд:
+Собрать и обновить портативный стенд (пример):
 
 ```powershell
-.\scripts\build.ps1 -Stage C:\Dev\akelpad-research\dist-x64 -ScriptsDll C:\Dev\akelpad-research\plugsx64\Plugs\Scripts.dll
+.\scripts\build.ps1 -Stage C:\Dev\akelpad-research\dist-x64 `
+  -ScriptsDll C:\Dev\akelpad-research\plugsx64\Plugs\Scripts.dll
 ```
 
-Что собирается: `AkelPad.exe`, языковые модули `Russian.dll`/`English.dll`, плагины с MinGW makefile (Coder, ContextMenu, Explorer, ToolBar и др.).
-`Scripts.dll` под MinGW не собирается (нужны MIDL/ML64) — берётся готовый x64 из PlugsPack.
+Что собирается: `AkelPad.exe`, языковые модули `Russian.dll` / `English.dll`, плагины с MinGW makefile (`Coder`, `ContextMenu`, `ToolBar`, `Diff`, `MdPreview`, `YamlCheck`, `XmlTree`, `SidePanel`, `RunFile` и др.).
+`Scripts.dll` под MinGW не собирается (нужны MIDL/ML64) — берётся готовый x64 из PlugsPack или указывается через `-ScriptsDll`.
 
-## Отличия от апстрима
-
-- `AkelFiles/Plugs/Coder/Plugs/Coder/`: добавлены `sh.coder`, `md.coder`, `yaml.coder`, `csv.coder`, `conf.coder`, `log.coder`; в `sh.coder` служебные фолды скрыты из списка CodeFold (остались только `function`). В `md.coder` заголовки подсвечиваются и сворачиваются как после пробела, так и после табуляции; уровни `#`–`######` различаются цветом/фоном/начертанием. В `Coder.ini` стенда `DefaultAlias=.md`, поэтому новый безымянный файл сразу обрабатывается как Markdown (подсветка, CodeFold, панель форматирования).
-- Для больших логов в `Coder.ini` стенда увеличено `CharsLimit` (до 20 000 000 символов), иначе файлы больше 1 млн символов остаются без подсветки.
-- В `AkelPad.ini` стенда включено `SingleOpenProgram=1` (при `MDI=1`): файлы, открываемые из Проводника или командной строки, открываются во вкладках уже запущенного AkelPad, а не в новых окнах. Повторное открытие уже открытого файла не создаёт вторую вкладку, а активирует существующую (`SingleOpenFile=1`; в `AkelPad.c` принудительно включено при старте). Новые файлы создаются в UTF-8 без BOM (`NewFileCodepage=65001`, `NewFileBOM=0`); кодировка уже существующих файлов при открытии определяется как раньше. Расширение по умолчанию при сохранении без расширения — `.md` (`DefaultSaveExt=md`).
-- `scripts/shell/install_shell64.cmd` и `uninstall_shell64.cmd` (копируются в папку рядом с `AkelPad.exe`): добавляют/удаляют пункт «Open in AkelPad» в контекстное меню файлов и «Open AkelPad here» для фона папок (HKCU, без прав администратора).
-- `config/ToolBar.txt` + `config/ToolBar.ini`: компактная панель в одну строку как у Notepad3 (файл, буфер, поиск, масштаб, перенос). Для файлов `.md` автоматически появляется вторая строка форматирования Markdown.
-- `AkelFiles/Plugs/ToolBar/Source/ToolBar.c`: условные ряды (`SET(64, If(...))`) пересчитываются после старта и при переключении документов.
-- `AkelFiles/Plugs/Scripts/Plugs/Scripts/Markdown.js`: форматирование Markdown (жирный, курсив, зачёркнутый, код, блок кода, H1–H3, списки, цитата, ссылка, таблица, разделитель). Скрипт в UTF-16LE.
-- `AkelFiles/ICO/Markdown/`: 14 иконок 16×16 для кнопок Markdown.
-- `AkelFiles/Plugs/MdPreview/`: плагин предпросмотра Markdown (dock-панель слева, встроенный WebBrowser/IE, обновление по таймеру 250 мс). По умолчанию при открытии файла/нового документа панель закрыта и открывается только кнопкой «Показать/скрыть предпросмотр»; при переключении документа снова закрывается. Работает для `.md`/`.markdown`/`.mdown`/`.mkdn` и нового безымянного файла; для остальных файлов скрывается. Превью синхронизировано с курсором: строка под курсором прокручивается в центр панели.
-- `Edit.c` (`DoFileSaveAs`): для нового безымянного документа имя файла в диалоге сохранения подставляется из первой строки — отбрасывается всё до первой буквы, недопустимые символы заменяются пробелами, имя без расширения ограничивается 20 символами, добавляется `.md` (если ещё нет).
-- Во всех makefile плагинов добавлен `-fno-strict-aliasing`: без него GCC 16 ломал разбор параметров `MethodFunc.h` (не работали кнопки ToolBar с `Command(...)` и пункты меню ContextMenu).
-- `AkelFiles/Plugs/Diff/`: построчное сравнение **активной вкладки с вкладкой слева** (как ComparePlus в Notepad++), прямо внутри окна AkelPad — поверх области редактора открывается двухколоночный просмотр с выравниванием строк, номерами строк и подсветкой различий (красный — удалено, зелёный — добавлено), прокрутка общая. Повторное нажатие кнопки или переключение вкладки закрывает режим. Ведущие пробелы/табы в начале строк при сравнении игнорируются (отступы не считаются различием), сами строки показываются как есть.
-- `AkelFiles/Plugs/YamlCheck/`: проверка активного `.yaml`/`.yml` (кнопка «Проверить YAML» в первом ряду панели). Проверяет структуру блоков и отступов, табуляцию в отступе, дубликаты ключей, незакрытые кавычки/скобки, `: ` в значении без кавычек, блочные скаляры и flow-коллекции; выводит список ошибок с номерами строки/столбца в dock-панели слева, клик по ошибке переводит курсор в редакторе на нужную позицию. Для файлов с Windows CRLF показывает предупреждение (для Linux-конфигов лучше LF: `Правка → Формат перевода строки → Unix`).
-- `AkelFiles/Plugs/Scripts/Plugs/Scripts/CopyLF.js` (кнопка «Копировать в буфер с LF»): копирует выделение (или весь документ, если ничего не выделено) в буфер обмена с Unix-переводами строк LF — чтобы вставка в SSH-консоль/конфиг Linux не добавляла `\r`.
-- `AkelFiles/Plugs/RunFile/`: кнопка «Запустить в связанной программе» — открывает активный файл через системное сопоставление (`ShellExecute`): `.cmd`/`.bat` в консоли, `.html` в браузере по умолчанию и т.д.; при изменённом файле предлагает сохранить перед запуском.
-- Пропавший файл (удалён снаружи или переименована папка): вкладка остаётся открытой, на её иконке появляется красная точка, документ помечается изменённым; `Ctrl+S` пересоздаёт файл по тому же пути, при закрытии вкладки предлагается сохранить. Навязчивого сообщения при каждом возврате фокуса больше нет.
-- `AkelFiles/Plugs/SidePanel/`: единая правая панель с вкладками внизу **Файлы | Просмотр | XML | YAML | Структура**. Внутрь встроены MdPreview, XmlTree, YamlCheck (режим embedded), «Структура» строится по `AEM_GETFOLDSTACK` (функции/заголовки с переходом по клику, все уровни раскрываются), отдельный dock CodeFold отключён (`ShowDock=0`). «Файл → Открыть проект…» и кнопка на панели: выбор папки проекта, открытие корневого `INDEX.md` или предложение создать его (`# <имя папки>` + 2 пустые строки, курсор на 3-й строке); дерево показывает папки и `.md`, файлы не из корневого `INDEX.md` помечаются иконкой. Без открытого проекта дерево показывает папку текущего файла (полный путь в корневом узле). При открытии `.md` панель автоматически показывает вкладку «Структура», `.xml` — «XML», `.yaml`/`.yml` — «YAML»; для обычных текстовых файлов вне проекта панель скрывается, при закрытии последнего документа тоже. Кнопка «Показать/скрыть боковую панель» находится в основной строке панели и всегда доступна. В контекстном меню дерева: «Открыть как проект» (для папки), «Добавить в избранное», «Открыть», «Обновить», «Открыть папку в Проводнике».
-- `AkelFiles/Plugs/ContextMenu/`: «Избранное» поддерживает и файлы, и папки проектов: открытие папки из избранного запускает её как проект (`SidePanel::Main`, действие 7). В диалоге добавления путь можно указать вручную (в т.ч. папку), из дерева файлов добавляется через контекстное меню.
-- `AkelFiles/Plugs/XmlTree/`: просмотр XML в виде дерева (режим embedded в SidePanel; отдельный dock слева используется только при запуске без SidePanel). Показывает элементы с атрибутами, текст, комментарии, `CDATA`, `<?...?>`, `<!DOCTYPE>`; клик по узлу переводит курсор в редактор на соответствующую строку/столбец, при перемещении курсора в тексте выделяется соответствующий узел дерева. Для больших документов глубина авто-раскрытия ограничивается.
-- `scripts/make-toolbar-ini.ps1`, `scripts/make-md-icons.ps1`, `scripts/make-diff-icon.ps1`, `scripts/make-tool-icons.ps1` — генераторы `ToolBar.ini` и иконок.
-
-Проверка скрипта форматирования без AkelPad:
+Проверка скрипта Markdown без редактора:
 
 ```powershell
 node tests/markdown-script.test.js
 ```
 
-## Структура
+### Структура репозитория
 
-- `AkelPad.c`, `Edit.c`, `AkelEdit/` — ядро редактора
-- `AkelFiles/Plugs/<Плагин>/Source` — исходники плагинов, `AkelFiles/Plugs/<Плагин>/Plugs` — runtime-файлы плагина
-- `scripts/build.ps1` — сборка x64
+- `AkelPad.c`, `Edit.c`, `Edit.h`, `AkelEdit/` — ядро редактора и движок AkelEdit (исходный AkelPad + правки форка).
+- `AkelFiles/Plugs/<Плагин>/Source` — исходники плагинов; `AkelFiles/Plugs/*/Plugs` — runtime-файлы плагинов (скрипты, синтаксисы, ini).
+- `AkelFiles/ICO/` — иконки панели инструментов и плагинов.
+- `config/ToolBar.txt`, `config/ToolBar.ini` — читаемое описание и сгенерированная панель инструментов.
+- `scripts/` — сборка, генераторы `ToolBar.ini`/иконок, тема Coder, скрипты контекстного меню Проводника.
+- `tests/` — тесты скрипта Markdown.
+
+Сборочные артефакты (`*.o`, `*.dll`, `*.exe`, `*.res`) в репозиторий не входят и перечислены в `.gitignore`. Портативные стенды и пользовательские `AkelPad.ini` / `Coder.ini` / `ContextMenu.ini` лежат вне репозитория.
+
+### Лицензия и благодарности
+
+- **AkelPad** — © Shengalts Aleksander aka Instructor и участники проекта, лицензия BSD.
+- Плагины и код форка — на условиях той же лицензии BSD.
+- Спасибо автору AkelPad за отличный лёгкий редактор, а также авторам `Coder`, `ContextMenu`, `ToolBar`, `Scripts` и других плагинов, на которых построен форк.
+
+---
+
+## English
+
+A lightweight personal fork of **AkelPad** for Windows: fast startup, low memory usage, `.txt` / `.md` and code editing, no Electron, no heavy dependencies.
+
+> **Based on the honestly stolen AkelPad** 😄  
+> Upstream: [AkelPad](https://sourceforge.net/projects/akelpad/), SVN trunk `r4554` (4.10.0 dev, 2026-12-04), **BSD** license (see upstream sources and website). Everything below is our work on top of it.
+
+### What was added / changed
+
+- **Markdown formatting toolbar** — a second toolbar row for `.md` (bold, italic, strikethrough, inline code, code block, H1–H3, lists, quote, link, table, horizontal rule). Script: `AkelFiles/Plugs/Scripts/Plugs/Scripts/Markdown.js`.
+- **Unified right side panel `SidePanel`** with bottom tabs: **Files · Preview · XML · YAML · Structure**.
+  - `Preview` — embedded Markdown preview (WebBrowser/IE), scroll-synced with the caret line; opened explicitly via its tab/button and closed when switching documents.
+  - `XML` — XML tree with attributes, text, comments, `CDATA`, `<?...?>`, `<!DOCTYPE>`; clicking a node jumps to its line/column, moving the caret highlights the matching node.
+  - `YAML` — validation of the active `.yaml`/`.yml`: indentation, tabs, duplicate keys, quotes/brackets, unquoted `: `, block scalars, flow collections; errors with line/column and click-to-jump; CRLF warning.
+  - `Structure` — functions/headings from AkelEdit's `AEM_GETFOLDSTACK` (CodeFold) with click-to-line navigation; all levels expanded.
+  - `Files` — project tree or the current file's folder (full path as root). Folders + `.md` files; files not referenced by the root `INDEX.md` get a marker icon.
+- **Projects and `INDEX.md`** — `File → Open Project…` and toolbar button. Picking a folder opens its root `INDEX.md` (or offers to create one with `# <folder name>` and caret on line 3). Only the root `INDEX.md` is auto-created, never edited without consent. Tree context menu: “Open as project”, “Add to favorites”, “Open”, “Refresh”, “Open folder in Explorer”.
+- **Favorites** supports both files and project folders; selecting a folder opens it as a project.
+- **Extension-driven tab selection**: `.md` → Structure, `.xml` and friends → XML, `.yaml`/`.yml` → YAML. The panel is hidden for plain text files outside a project and when the last document is closed. “Show/hide side panel” button sits at the end of the main toolbar.
+- **Diff** — compare the active tab with the tab to its left inside the editor window (two-column HTML view, shared scrolling, line numbers, diff highlighting); leading indentation is ignored.
+- **Highlighting and CodeFold**: `md.coder` (heading levels `#`–`######` differ by color/background/weight; space and tab after hashes work), `sh.coder` (POSIX functions), `yaml.coder`, `csv.coder`, `conf.coder`, `log.coder`, `txt.coder`; `Fork Light` theme (`scripts/coder-vivid-theme.py`).
+- **Run in external application** — “Run in associated application” (`RunFile.dll`): `ShellExecute` through the system association (`.bat`/`.cmd` → console, `.html` → default browser, etc.); offers to save a modified file first.
+- **Copy with LF** — “Copy to clipboard with LF (for Linux)” (`CopyLF.js`): copies the selection or whole document with Unix LF only, no `\r`.
+- **Single instance / tabs**: `SingleOpenProgram=1`, `SingleOpenFile=1` — files open as tabs in one window, reopening an already open file activates its tab.
+- **Missing files**: if a file is deleted or its folder renamed, the tab stays open with a red-dot icon; `Ctrl+S` recreates the file at the same path; closing the tab prompts to save.
+- **Saving new files**: name is suggested from the first line (everything before the first letter is dropped, invalid characters become spaces, base name limited to 20 characters, `.md` appended); new files are UTF-8 without BOM; default extension is `.md`.
+- **Explorer context menu**: `scripts/shell/install_shell64.cmd` / `uninstall_shell64.cmd` add “Open in AkelPad” for files and “Open AkelPad here” for folder background (HKCU, no admin required).
+
+### Build (x64, MinGW-w64)
+
+Requires portable [w64devkit](https://github.com/skeeto/w64devkit) (GCC + make). Default path: `C:\Dev\tools\w64devkit\w64devkit\bin`. PowerShell 5+; Node.js only for the Markdown script tests.
+
+```powershell
+.\scripts\build.ps1
+```
+
+Build and stage a portable test directory:
+
+```powershell
+.\scripts\build.ps1 -Stage C:\Dev\akelpad-research\dist-x64 `
+  -ScriptsDll C:\Dev\akelpad-research\plugsx64\Plugs\Scripts.dll
+```
+
+Built targets: `AkelPad.exe`, language modules `Russian.dll` / `English.dll`, and plugins with a MinGW makefile (`Coder`, `ContextMenu`, `ToolBar`, `Diff`, `MdPreview`, `YamlCheck`, `XmlTree`, `SidePanel`, `RunFile`, etc.).
+`Scripts.dll` is not built by MinGW (requires MIDL/ML64) — use the prebuilt x64 binary from PlugsPack via `-ScriptsDll`.
+
+Markdown script tests:
+
+```powershell
+node tests/markdown-script.test.js
+```
+
+### Repository layout
+
+- `AkelPad.c`, `Edit.c`, `Edit.h`, `AkelEdit/` — editor core and AkelEdit engine (upstream AkelPad + fork changes).
+- `AkelFiles/Plugs/<Plugin>/Source` — plugin sources; `AkelFiles/Plugs/*/Plugs` — runtime plugin files (scripts, syntax files, ini).
+- `AkelFiles/ICO/` — toolbar and plugin icons.
+- `config/ToolBar.txt`, `config/ToolBar.ini` — readable toolbar source and generated toolbar config.
+- `scripts/` — build script, `ToolBar.ini`/icon generators, Coder theme, Explorer context-menu scripts.
+- `tests/` — Markdown script tests.
+
+Build artifacts (`*.o`, `*.dll`, `*.exe`, `*.res`) are not committed and are listed in `.gitignore`. Portable test directories and user-specific `AkelPad.ini` / `Coder.ini` / `ContextMenu.ini` live outside the repository.
+
+### License and credits
+
+- **AkelPad** — © Shengalts Aleksander aka Instructor and contributors, BSD license.
+- Fork code and plugins are distributed under the same BSD license.
+- Thanks to the AkelPad author for a great lightweight editor, and to the authors of `Coder`, `ContextMenu`, `ToolBar`, `Scripts` and other plugins the fork builds upon.
