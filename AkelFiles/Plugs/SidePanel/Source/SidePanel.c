@@ -62,6 +62,7 @@ static BOOL bStructSuppress = FALSE;
 static void UpdateStructure(BOOL force);
 static void RefreshFiles(void);
 static void OpenProject(void);
+static void OpenProjectFolder(const wchar_t *folder);
 static void SetActiveView(int view);
 static void ShowPanel(BOOL show);
 static void UpdateContext(void);
@@ -148,8 +149,17 @@ static void ShowPanel(BOOL show)
 static void UpdateContext(void)
 {
     HWND hEdit = GetActiveEdit();
-    const wchar_t *file = (const wchar_t *)SendMessageW(hMainWnd, AKD_GETFRAMEINFO, FI_FILEW, 0);
+    const wchar_t *file;
     wchar_t fileBuf[MAX_PATH] = L"";
+    if (!hEdit) {
+        if (gLastEdit != NULL) {
+            gLastEdit = NULL;
+            gLastFile[0] = 0;
+            ShowPanel(FALSE);
+        }
+        return;
+    }
+    file = (const wchar_t *)SendMessageW(hMainWnd, AKD_GETFRAMEINFO, FI_FILEW, 0);
     if (file && *file) lstrcpynW(fileBuf, file, MAX_PATH);
     if (hEdit == gLastEdit && _wcsicmp(fileBuf, gLastFile) == 0) return;
     gLastEdit = hEdit;
@@ -439,12 +449,47 @@ static void RefreshFiles(void)
     bStructSuppress = FALSE;
 }
 
+static void OpenFavoritePath(const wchar_t *path)
+{
+    PLUGINCALLSENDW pcs;
+    INT_PTR params[4];
+    params[0] = (INT_PTR)(4 * sizeof(INT_PTR));
+    params[1] = 2;
+    params[2] = 2;
+    params[3] = (INT_PTR)path;
+    ZeroMemory(&pcs, sizeof(pcs));
+    pcs.pFunction = L"ContextMenu::Main";
+    pcs.lParam = (LPARAM)params;
+    SendMessageW(hMainWnd, AKD_DLLCALLW, 0, (LPARAM)&pcs);
+}
+
 static void FilesTreeContextMenu(HWND hwnd, int x, int y)
 {
     HMENU hMenu = CreatePopupMenu();
     POINT pt;
     int cmd;
+    FileNode *sel = NULL;
     if (!hMenu) return;
+    {
+        HTREEITEM item = (HTREEITEM)SendMessageW(hTreeFiles, TVM_GETNEXTITEM, TVGN_CARET, 0);
+        if (item) {
+            TVITEMW tvi;
+            ZeroMemory(&tvi, sizeof(tvi));
+            tvi.mask = TVIF_PARAM;
+            tvi.hItem = item;
+            if (SendMessageW(hTreeFiles, TVM_GETITEMW, 0, (LPARAM)&tvi) && tvi.lParam >= 0 && tvi.lParam < gNFiles)
+                sel = &gFiles[tvi.lParam];
+        }
+    }
+    if (sel && sel->isDir) {
+        AppendMenuW(hMenu, MF_STRING, 4, L"Открыть как проект");
+        AppendMenuW(hMenu, MF_STRING, 5, L"Добавить в избранное");
+        AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+    } else if (sel) {
+        AppendMenuW(hMenu, MF_STRING, 6, L"Открыть");
+        AppendMenuW(hMenu, MF_STRING, 5, L"Добавить в избранное");
+        AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+    }
     AppendMenuW(hMenu, MF_STRING, 1, L"Обновить");
     if (gRoot[0]) {
         AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
@@ -455,6 +500,9 @@ static void FilesTreeContextMenu(HWND hwnd, int x, int y)
     DestroyMenu(hMenu);
     if (cmd == 1) RefreshFiles();
     else if (cmd == 2 && gRoot[0]) ShellExecuteW(hMainWnd, L"open", gRoot, NULL, NULL, SW_SHOWNORMAL);
+    else if (cmd == 4 && sel && sel->isDir) OpenProjectFolder(sel->path);
+    else if (cmd == 5 && sel) OpenFavoritePath(sel->path);
+    else if (cmd == 6 && sel && !sel->isDir) OpenFileInAkel(sel->path);
 }
 
 /* ---------- structure (CodeFold stack) ---------- */
@@ -502,8 +550,8 @@ static void InsertFoldRec(HWND hTree, AEFOLD *fold, HTREEITEM parent, int depth)
             tvis.item.lParam = (LPARAM)(line0 + 1);
             item = (HTREEITEM)SendMessageW(hTree, TVM_INSERTITEMW, 0, (LPARAM)&tvis);
             if (item) {
-                SendMessageW(hTree, TVM_EXPAND, TVE_EXPAND, (LPARAM)item);
                 InsertFoldRec(hTree, f->firstChild, item, depth + 1);
+                SendMessageW(hTree, TVM_EXPAND, TVE_EXPAND, (LPARAM)item);
             }
         }
     }
@@ -579,21 +627,10 @@ static void CreateIndexMd(const wchar_t *folder)
     RefreshFiles();
 }
 
-static void OpenProject(void)
+static void OpenProjectFolder(const wchar_t *folder)
 {
-    BROWSEINFOW bi;
-    PIDLIST_ABSOLUTE pidl;
-    wchar_t folder[MAX_PATH] = L"";
     wchar_t index[MAX_PATH];
-
-    ZeroMemory(&bi, sizeof(bi));
-    bi.hwndOwner = hMainWnd;
-    bi.lpszTitle = L"Выберите папку проекта";
-    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX;
-    pidl = SHBrowseForFolderW(&bi);
-    if (!pidl) return;
-    if (!SHGetPathFromIDListW(pidl, folder)) { CoTaskMemFree(pidl); return; }
-    CoTaskMemFree(pidl);
+    if (!folder || !*folder) return;
     lstrcpynW(gRoot, folder, MAX_PATH);
     {
         int l = (int)wcslen(gRoot);
@@ -612,6 +649,21 @@ static void OpenProject(void)
             CreateIndexMd(gRoot);
         }
     }
+}
+
+static void OpenProject(void)
+{
+    BROWSEINFOW bi;
+    PIDLIST_ABSOLUTE pidl;
+    wchar_t folder[MAX_PATH] = L"";
+    ZeroMemory(&bi, sizeof(bi));
+    bi.hwndOwner = hMainWnd;
+    bi.lpszTitle = L"Выберите папку проекта";
+    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX;
+    pidl = SHBrowseForFolderW(&bi);
+    if (!pidl) return;
+    if (SHGetPathFromIDListW(pidl, folder)) OpenProjectFolder(folder);
+    CoTaskMemFree(pidl);
 }
 
 /* ---------- UI ---------- */
@@ -998,6 +1050,11 @@ void __declspec(dllexport) Main(PLUGINDATA *pd)
         else if (action == 4) { ShowPanel(TRUE); SetActiveView(VIEW_XML); }
         else if (action == 5) { ShowPanel(TRUE); CallCheckYaml(); }
         else if (action == 6) { ShowPanel(TRUE); SetActiveView(VIEW_STRUCT); }
+        else if (action == 7) {
+            const wchar_t *path = NULL;
+            if (IsExtCallParamValid(pd->lParam, 2)) path = (const wchar_t *)GetExtCallParam(pd->lParam, 2);
+            if (path) OpenProjectFolder(path);
+        }
         pd->nUnload = UD_NONUNLOAD_UNCHANGE;
         return;
     }

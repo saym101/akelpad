@@ -5,6 +5,7 @@
 SEPARATOR
 "" Command(4108) Icon("%a\AkelFiles\ICO\File\12.ico")
 "Открыть проект" Call("SidePanel::Main", 1) Icon("%a\AkelFiles\ICO\Tools\project.ico")
+"Показать/скрыть боковую панель" Call("SidePanel::Main", 3) Icon("%a\AkelFiles\ICO\Markdown\preview.ico")
 SEPARATOR
 "" Command(4153) Icon("%a\AkelFiles\ICO\Edit\03.ico")
 "" Command(4154) Icon("%a\AkelFiles\ICO\Edit\04.ico")
@@ -46,5 +47,4 @@ SEPARATOR
 "Таблица" Call("Scripts::Main", 1, "Markdown.js", "table") Icon("%a\AkelFiles\ICO\Markdown\table.ico")
 "Разделитель" Call("Scripts::Main", 1, "Markdown.js", "hr") Icon("%a\AkelFiles\ICO\Markdown\hr.ico")
 SEPARATOR
-"Показать/скрыть боковую панель" Call("SidePanel::Main", 3) Icon("%a\AkelFiles\ICO\Markdown\preview.ico")
 UNSET(64)

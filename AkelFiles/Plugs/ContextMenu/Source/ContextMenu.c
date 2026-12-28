@@ -741,7 +741,13 @@ void __declspec(dllexport) Main(PLUGINDATA *pd)
 
           if (nCmd)
           {
-            GetCurFile(wszFile, MAX_PATH);
+            const wchar_t *wpCustom=NULL;
+            if (IsExtCallParamValid(pd->lParam, 3))
+              wpCustom=(const wchar_t *)GetExtCallParam(pd->lParam, 3);
+            if (wpCustom && *wpCustom)
+              xstrcpynW(wszFile, wpCustom, MAX_PATH);
+            else
+              GetCurFile(wszFile, MAX_PATH);
             CallFavourite(nCmd, wszFile);
           }
         }
@@ -4345,13 +4351,29 @@ void CallContextMenu(POPUPMENU *hMenuStack, POPUPMENU *hManualStack, int nItem)
 
       if (TranslateFileString(lpFavItem->wszFile, wszBuffer, BUFFER_SIZE))
       {
-        od.pFile=wszBuffer;
-        od.pWorkDir=NULL;
-        od.dwFlags=OD_ADT_BINARYERROR|OD_ADT_REGCODEPAGE;
-        od.nCodePage=0;
-        od.bBOM=0;
-        od.hDoc=NULL;
-        SendMessage(hMainWnd, AKD_OPENDOCUMENTW, (WPARAM)NULL, (LPARAM)&od);
+        DWORD dwAttr=GetFileAttributesWide(wszBuffer);
+        if (dwAttr != INVALID_FILE_ATTRIBUTES && (dwAttr & FILE_ATTRIBUTE_DIRECTORY))
+        {
+          PLUGINCALLSENDW pcs;
+          INT_PTR params[3];
+          params[0]=(INT_PTR)(3 * sizeof(INT_PTR));
+          params[1]=7;
+          params[2]=(INT_PTR)wszBuffer;
+          xmemset(&pcs, 0, sizeof(pcs));
+          pcs.pFunction=L"SidePanel::Main";
+          pcs.lParam=(LPARAM)params;
+          SendMessage(hMainWnd, AKD_DLLCALLW, 0, (LPARAM)&pcs);
+        }
+        else
+        {
+          od.pFile=wszBuffer;
+          od.pWorkDir=NULL;
+          od.dwFlags=OD_ADT_BINARYERROR|OD_ADT_REGCODEPAGE;
+          od.nCodePage=0;
+          od.bBOM=0;
+          od.hDoc=NULL;
+          SendMessage(hMainWnd, AKD_OPENDOCUMENTW, (WPARAM)NULL, (LPARAM)&od);
+        }
       }
     }
   }
