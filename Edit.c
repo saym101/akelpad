@@ -1791,7 +1791,7 @@ static void SuggestedSaveNameFromFirstLine(FRAMEDATA *lpFrame, wchar_t *wszOut, 
   }
   if (start < 0) return;
 
-  for (i = start; i < nLen && o < nOutMax - 8 && o < 120; i++)
+  for (i = start; i < nLen && o < nOutMax - 8 && o < 20; i++)
   {
     wchar_t ch = wszLine[i];
     if (ch < 0x20 || ch == 0x7F || wcschr(wszBad, ch)) ch = L' ';
