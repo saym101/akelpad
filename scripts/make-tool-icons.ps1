@@ -64,5 +64,23 @@ $g.Dispose()
 Save-Ico $bmp (Join-Path $outDir 'lf.ico')
 $bmp.Dispose()
 
+# --- xml.ico: document with tree branches ---
+$c = New-Canvas; $bmp = $c[0]; $g = $c[1]
+$nodeBrush = New-Object System.Drawing.SolidBrush($accent)
+$g.FillRectangle($docBrush, 2, 1, 10, 14)
+$g.DrawRectangle($docPen, 2, 1, 10, 14)
+$g.DrawLine($bluePen, 5, 4, 5, 12)
+$g.DrawLine($bluePen, 5, 5, 9, 5)
+$g.DrawLine($bluePen, 5, 8, 9, 8)
+$g.DrawLine($bluePen, 5, 11, 9, 11)
+$g.FillRectangle($nodeBrush, 3, 3, 3, 3)
+$g.FillRectangle($nodeBrush, 8, 4, 4, 3)
+$g.FillRectangle($nodeBrush, 8, 7, 4, 3)
+$g.FillRectangle($nodeBrush, 8, 10, 4, 3)
+$g.Dispose()
+Save-Ico $bmp (Join-Path $outDir 'xml.ico')
+$bmp.Dispose()
+
 Write-Output "Written $(Join-Path $outDir 'yaml.ico')"
 Write-Output "Written $(Join-Path $outDir 'lf.ico')"
+Write-Output "Written $(Join-Path $outDir 'xml.ico')"
