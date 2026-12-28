@@ -9,6 +9,8 @@
 #define DLLA_DIFF_COMPARE 1
 #define DIFF_MAX_LINES 20000
 #define DIFF_CONTEXT 3
+#define WM_APP_RESIZE_OVERLAY (WM_APP + 1)
+#define WM_APP_CLOSE_OVERLAY  (WM_APP + 2)
 
 typedef BOOL (WINAPI *PFN_AtlAxWinInit)(void);
 typedef HRESULT (WINAPI *PFN_AtlAxGetControl)(HWND, IUnknown **);
@@ -17,19 +19,24 @@ typedef HRESULT (WINAPI *PFN_AtlAxGetControl)(HWND, IUnknown **);
 
 static HINSTANCE hInstanceDLL = NULL;
 static HWND hMainWnd = NULL;
+static HWND hMdiClient = NULL;
 static BOOL bInitCommon = FALSE;
 
-static HWND hWndDiff = NULL;
-static HWND hWndAx = NULL;
+static HWND hOverlay = NULL;
+static HWND hOverlayAx = NULL;
 static IWebBrowser2 *lpBrowser = NULL;
 static HMODULE hAtl = NULL;
 static PFN_AtlAxWinInit pAtlAxWinInit = NULL;
 static PFN_AtlAxGetControl pAtlAxGetControl = NULL;
 static BOOL bNavigated = FALSE;
 static wchar_t *wpPendingHtml = NULL;
+static INT_PTR nComparedFrameID = 0;
+static BOOL bHookInstalled = FALSE;
+static WNDPROCDATA *NewMainProcData = NULL;
 
 static void InitCommon(PLUGINDATA *pd);
 static void DoCompare(void);
+static void CloseOverlay(void);
 
 void __declspec(dllexport) DllAkelPadID(PLUGINVERSION *pv)
 {
@@ -68,6 +75,7 @@ static void InitCommon(PLUGINDATA *pd)
     bInitCommon = TRUE;
     hInstanceDLL = pd->hInstanceDLL;
     hMainWnd = pd->hMainWnd;
+    hMdiClient = pd->hMdiClient;
 }
 
 /* ---------- dynamic wide buffer ---------- */
@@ -142,6 +150,8 @@ static void escape_range(Buf *b, const wchar_t *s, int n)
 typedef struct {
     const wchar_t *s;
     int len;
+    const wchar_t *cs; /* line without leading spaces/tabs, used for comparison */
+    int clen;
     DWORD hash;
 } Line;
 
@@ -162,7 +172,7 @@ static Line *split_lines(const wchar_t *text, int len, int *count)
     Line *lines = (Line *)malloc((size_t)cap * sizeof(Line));
     if (!lines) { *count = 0; return NULL; }
     while (i < len) {
-        int start = i;
+        int start = i, cs;
         Line *ln;
         while (i < len && text[i] != L'\r' && text[i] != L'\n') i++;
         if (n == cap) {
@@ -175,7 +185,12 @@ static Line *split_lines(const wchar_t *text, int len, int *count)
         ln = &lines[n++];
         ln->s = text + start;
         ln->len = i - start;
-        ln->hash = hash_range(ln->s, ln->len);
+        /* Compare lines ignoring leading indentation (spaces/tabs), but keep original line for display. */
+        cs = start;
+        while (cs < i && (text[cs] == L' ' || text[cs] == L'\t')) cs++;
+        ln->cs = text + cs;
+        ln->clen = i - cs;
+        ln->hash = hash_range(ln->cs, ln->clen);
         if (i < len) {
             if (text[i] == L'\r') {
                 i++;
@@ -191,8 +206,8 @@ static Line *split_lines(const wchar_t *text, int len, int *count)
 
 static int line_eq(const Line *a, int ai, const Line *b, int bi)
 {
-    if (a[ai].len != b[bi].len || a[ai].hash != b[bi].hash) return 0;
-    return memcmp(a[ai].s, b[bi].s, (size_t)a[ai].len * sizeof(wchar_t)) == 0;
+    if (a[ai].clen != b[bi].clen || a[ai].hash != b[bi].hash) return 0;
+    return memcmp(a[ai].cs, b[bi].cs, (size_t)a[ai].clen * sizeof(wchar_t)) == 0;
 }
 
 typedef struct {
@@ -288,25 +303,31 @@ static void lcs_rec(const Line *A, int a0, int alen, const Line *B, int b0, int 
     }
 }
 
-/* ---------- HTML rendering ---------- */
+/* ---------- HTML rendering (side-by-side) ---------- */
 
 static const wchar_t *DIFF_CSS =
     L"<html><head><meta charset=\"utf-8\"><style>"
-    L"body{font-family:'Segoe UI',Tahoma,sans-serif;font-size:13px;color:#1f2328;margin:0;padding:14px 18px;background:#ffffff;}"
-    L"h2{font-size:18px;margin:0 0 4px 0;color:#1f3b57;}"
-    L".files{font-family:Consolas,'Cascadia Mono',monospace;font-size:13px;color:#57606a;margin:4px 0 10px 0;word-break:break-all;}"
-    L".stats{font-size:13px;margin:0 0 12px 0;}"
-    L".addstat{color:#116329;font-weight:600;} .delstat{color:#82071e;font-weight:600;} .samestat{color:#57606a;}"
+    L"html,body{margin:0;padding:0;background:#ffffff;}"
+    L"body{font-family:'Segoe UI',Tahoma,sans-serif;font-size:13px;color:#1f2328;}"
+    L".hdr{padding:8px 14px 6px 14px;background:#f6f8fa;border-bottom:1px solid #d8dee4;}"
+    L".title{font-size:15px;font-weight:600;color:#1f3b57;}"
+    L".files{font-family:Consolas,'Cascadia Mono',monospace;font-size:12px;color:#57606a;margin-top:2px;word-break:break-all;}"
+    L".files .l{color:#82071e;} .files .r{color:#116329;}"
+    L".stats{font-size:12px;margin-top:3px;color:#57606a;}"
+    L".addstat{color:#116329;font-weight:600;} .delstat{color:#82071e;font-weight:600;}"
+    L".hint{float:right;color:#8c959f;font-weight:400;}"
     L"table.diff{width:100%;border-collapse:collapse;table-layout:fixed;font-family:Consolas,'Cascadia Mono',monospace;font-size:13px;}"
-    L"table.diff td{padding:0 8px;vertical-align:top;}"
-    L"td.ln{width:52px;text-align:right;color:#8c959f;background:#f6f8fa;border-right:1px solid #d8dee4;white-space:nowrap;}"
-    L"td.sign{width:18px;text-align:center;color:#57606a;}"
-    L"td.code{white-space:pre-wrap;word-break:break-all;}"
-    L"tr.ctx td.code{color:#1f2328;}"
-    L"tr.add{background:#e6ffec;} tr.add td.code{color:#116329;} tr.add td.sign{color:#116329;font-weight:700;}"
-    L"tr.del{background:#ffebe9;} tr.del td.code{color:#82071e;} tr.del td.sign{color:#82071e;font-weight:700;}"
-    L"tr.hunk{background:#ddf4ff;} tr.hunk td{color:#0550ae;font-weight:600;padding-top:4px;padding-bottom:4px;}"
-    L".same{padding:16px;background:#eef7ee;border:1px solid #b7dfb9;border-radius:6px;font-size:14px;}"
+    L"table.diff td{padding:1px 8px;vertical-align:top;}"
+    L"td.ln{width:46px;text-align:right;color:#8c959f;background:#f6f8fa;border-right:1px solid #d8dee4;white-space:nowrap;user-select:none;}"
+    L"td.code{white-space:pre-wrap;word-break:break-all;border-right:1px solid #d8dee4;}"
+    L"td.code.ctx{color:#1f2328;background:#ffffff;}"
+    L"td.code.del{color:#82071e;background:#ffebe9;}"
+    L"td.code.add{color:#116329;background:#e6ffec;}"
+    L"td.code.empty{background:#f6f8fa;}"
+    L"td.ln.del{background:#ffe1de;color:#82071e;} td.ln.add{background:#dafbe1;color:#116329;} td.ln.empty{background:#f6f8fa;}"
+    L"tr.gap td{background:#eef2f6;color:#8c959f;text-align:center;padding:3px 0;font-size:12px;}"
+    L"tr.gap td.ln{background:#eef2f6;}"
+    L".same{margin:20px;padding:16px;background:#eef7ee;border:1px solid #b7dfb9;border-radius:6px;font-size:14px;}"
     L"</style></head><body>";
 
 static void append_file_name(Buf *b, const FRAMEDATA *fr, const wchar_t *untitled, int idx)
@@ -319,51 +340,105 @@ static void append_file_name(Buf *b, const FRAMEDATA *fr, const wchar_t *untitle
     }
 }
 
+typedef struct {
+    Buf *out;
+    const Line *A;
+    const Line *B;
+    const EditBuf *eb;
+    const int *oldAt;
+    const int *newAt;
+} DiffDraw;
+
+static void emit_side(DiffDraw *d, int editIdx, int isLeft)
+{
+    Buf *h = d->out;
+    if (editIdx < 0) {
+        buf_puts(h, L"<td class=\"ln empty\"></td><td class=\"code empty\"></td>");
+        return;
+    }
+    {
+        wchar_t type = d->eb->p[editIdx].type;
+        const wchar_t *cls;
+        const Line *ln;
+        int lineNo;
+        if (isLeft) {
+            cls = (type == L'-') ? L"del" : L"ctx";
+            ln = &d->A[d->eb->p[editIdx].a];
+            lineNo = d->oldAt[editIdx];
+        } else {
+            cls = (type == L'+') ? L"add" : L"ctx";
+            ln = &d->B[d->eb->p[editIdx].b];
+            lineNo = d->newAt[editIdx];
+        }
+        buf_puts(h, L"<td class=\"ln ");
+        buf_puts(h, cls);
+        buf_puts(h, L"\">");
+        buf_put_int(h, lineNo);
+        buf_puts(h, L"</td><td class=\"code ");
+        buf_puts(h, cls);
+        buf_puts(h, L"\">");
+        escape_range(h, ln->s, ln->len);
+        buf_puts(h, L"</td>");
+    }
+}
+
+static void emit_pair(DiffDraw *d, int leftIdx, int rightIdx)
+{
+    buf_puts(d->out, L"<tr>");
+    emit_side(d, leftIdx, 1);
+    emit_side(d, rightIdx, 0);
+    buf_puts(d->out, L"</tr>\n");
+}
+
 static wchar_t *build_diff_html(const Line *A, int na, const Line *B, int nb, const EditBuf *eb,
-                                const FRAMEDATA *f1, const FRAMEDATA *f2)
+                                const FRAMEDATA *fLeft, const FRAMEDATA *fRight)
 {
     Buf h = {0};
     int i, add = 0, del = 0;
-    int *oldAt, *newAt;
-    int *changes, nChanges = 0;
-    int n = eb->n;
+    int *oldAt, *newAt, *changes;
+    int nChanges = 0, n = eb->n;
 
     buf_puts(&h, DIFF_CSS);
-    buf_puts(&h, L"<h2>Сравнение файлов</h2><div class=\"files\">");
-    append_file_name(&h, f1, L"Без имени ", 1);
-    buf_puts(&h, L" &nbsp;↔&nbsp; ");
-    append_file_name(&h, f2, L"Без имени ", 2);
-    buf_puts(&h, L"</div><div class=\"stats\">");
+    buf_puts(&h, L"<div class=\"hdr\"><div class=\"title\">Сравнение файлов <span class=\"hint\">кнопка «Сравнить» ещё раз — закрыть</span></div><div class=\"files\"><span class=\"l\">");
+    append_file_name(&h, fLeft, L"Без имени ", 1);
+    buf_puts(&h, L"</span> &nbsp;↔&nbsp; <span class=\"r\">");
+    append_file_name(&h, fRight, L"Без имени ", 2);
+    buf_puts(&h, L"</span></div><div class=\"stats\">");
 
     for (i = 0; i < n; i++) {
         if (eb->p[i].type == L'+') add++;
         else if (eb->p[i].type == L'-') del++;
     }
     if (add == 0 && del == 0) {
-        buf_puts(&h, L"<span class=\"samestat\">Файлы идентичны");
+        buf_puts(&h, L"Файлы идентичны");
         if (na == nb) {
             buf_puts(&h, L" — строк: ");
             buf_put_int(&h, na);
         }
-        buf_puts(&h, L"</span></div>");
+        buf_puts(&h, L"</div></div><div class=\"same\">Файлы совпадают полностью — различий нет.</div>");
     } else {
         buf_puts(&h, L"<span class=\"addstat\">+");
         buf_put_int(&h, add);
         buf_puts(&h, L" добавлено</span> &nbsp; <span class=\"delstat\">−");
         buf_put_int(&h, del);
-        buf_puts(&h, L" удалено</span> &nbsp; <span class=\"samestat\">строк в файлах: ");
+        buf_puts(&h, L" удалено</span> &nbsp; строк в файлах: ");
         buf_put_int(&h, na);
         buf_puts(&h, L" / ");
         buf_put_int(&h, nb);
-        buf_puts(&h, L"</span></div>");
-    }
+        buf_puts(&h, L"</div></div>");
 
-    if (add || del) {
         oldAt = (int *)malloc((size_t)(n ? n : 1) * sizeof(int));
         newAt = (int *)malloc((size_t)(n ? n : 1) * sizeof(int));
         changes = (int *)malloc((size_t)(n ? n : 1) * sizeof(int));
         if (oldAt && newAt && changes) {
             int o = 1, nw = 1;
+            DiffDraw draw;
+            draw.out = &h;
+            draw.A = A;
+            draw.B = B;
+            draw.eb = eb;
+            draw.oldAt = oldAt;
+            draw.newAt = newAt;
             for (i = 0; i < n; i++) {
                 oldAt[i] = o;
                 newAt[i] = nw;
@@ -371,13 +446,14 @@ static wchar_t *build_diff_html(const Line *A, int na, const Line *B, int nb, co
                 else if (eb->p[i].type == L'-') { o++; changes[nChanges++] = i; }
                 else { nw++; changes[nChanges++] = i; }
             }
-            buf_puts(&h, L"<table class=\"diff\"><colgroup><col style=\"width:52px\"><col style=\"width:52px\"><col style=\"width:20px\"><col></colgroup>");
+            buf_puts(&h, L"<table class=\"diff\"><colgroup><col style=\"width:46px\"><col><col style=\"width:46px\"><col></colgroup>");
             {
                 int c = 0;
+                int prevEnd = 0;
                 while (c < nChanges) {
                     int first = changes[c];
                     int last = first;
-                    int hStart, hEnd, oldStart, newStart, oldCount = 0, newCount = 0;
+                    int hStart, hEnd, k;
                     while (c + 1 < nChanges && changes[c + 1] - last <= 2 * DIFF_CONTEXT + 1) {
                         c++;
                         last = changes[c];
@@ -387,40 +463,34 @@ static wchar_t *build_diff_html(const Line *A, int na, const Line *B, int nb, co
                     if (hStart < 0) hStart = 0;
                     hEnd = last + DIFF_CONTEXT + 1;
                     if (hEnd > n) hEnd = n;
-                    oldStart = oldAt[hStart];
-                    newStart = newAt[hStart];
-                    for (i = hStart; i < hEnd; i++) {
-                        if (eb->p[i].type != L'+') oldCount++;
-                        if (eb->p[i].type != L'-') newCount++;
+                    if (hStart > prevEnd) {
+                        buf_puts(&h, L"<tr class=\"gap\"><td class=\"ln\"></td><td colspan=\"3\">··· пропущено строк: ");
+                        buf_put_int(&h, hStart - prevEnd);
+                        buf_puts(&h, L" ···</td></tr>\n");
                     }
-                    buf_puts(&h, L"<tr class=\"hunk\"><td colspan=\"4\">@@ -");
-                    buf_put_int(&h, oldCount ? oldStart : oldStart - 1);
-                    buf_putc(&h, L',');
-                    buf_put_int(&h, oldCount);
-                    buf_puts(&h, L" +");
-                    buf_put_int(&h, newCount ? newStart : newStart - 1);
-                    buf_putc(&h, L',');
-                    buf_put_int(&h, newCount);
-                    buf_puts(&h, L" @@</td></tr>");
-                    for (i = hStart; i < hEnd; i++) {
-                        wchar_t type = eb->p[i].type;
-                        const wchar_t *cls = (type == L'+') ? L"add" : ((type == L'-') ? L"del" : L"ctx");
-                        const wchar_t *lineText;
-                        int lineLen;
-                        if (type == L'+') { lineText = B[eb->p[i].b].s; lineLen = B[eb->p[i].b].len; }
-                        else { lineText = A[eb->p[i].a].s; lineLen = A[eb->p[i].a].len; }
-                        buf_puts(&h, L"<tr class=\"");
-                        buf_puts(&h, cls);
-                        buf_puts(&h, L"\"><td class=\"ln\">");
-                        if (type != L'+') buf_put_int(&h, oldAt[i]);
-                        buf_puts(&h, L"</td><td class=\"ln\">");
-                        if (type != L'-') buf_put_int(&h, newAt[i]);
-                        buf_puts(&h, L"</td><td class=\"sign\">");
-                        buf_putc(&h, type == L' ' ? L' ' : type);
-                        buf_puts(&h, L"</td><td class=\"code\">");
-                        escape_range(&h, lineText, lineLen);
-                        buf_puts(&h, L"</td></tr>");
+                    k = hStart;
+                    while (k < hEnd) {
+                        if (eb->p[k].type == L' ') {
+                            emit_pair(&draw, k, k);
+                            k++;
+                        } else {
+                            int dels[256], adds[256];
+                            int nd = 0, na2 = 0, t, mx;
+                            while (k < hEnd && eb->p[k].type != L' ') {
+                                if (eb->p[k].type == L'-') {
+                                    if (nd < 256) dels[nd++] = k;
+                                } else {
+                                    if (na2 < 256) adds[na2++] = k;
+                                }
+                                k++;
+                            }
+                            mx = nd > na2 ? nd : na2;
+                            for (t = 0; t < mx; t++) {
+                                emit_pair(&draw, t < nd ? dels[t] : -1, t < na2 ? adds[t] : -1);
+                            }
+                        }
                     }
+                    prevEnd = hEnd;
                 }
             }
             buf_puts(&h, L"</table>");
@@ -428,8 +498,6 @@ static wchar_t *build_diff_html(const Line *A, int na, const Line *B, int nb, co
         free(oldAt);
         free(newAt);
         free(changes);
-    } else {
-        /* identical: show nothing else */
     }
     buf_puts(&h, L"</body></html>");
     if (!h.p) {
@@ -439,7 +507,7 @@ static wchar_t *build_diff_html(const Line *A, int na, const Line *B, int nb, co
     return h.p;
 }
 
-/* ---------- browser window ---------- */
+/* ---------- overlay browser window ---------- */
 
 static BOOL EnsureAtl(void)
 {
@@ -457,15 +525,15 @@ static BOOL InitBrowser(void)
 {
     IUnknown *unk = NULL;
     if (lpBrowser) return TRUE;
-    if (!hWndDiff || !EnsureAtl()) return FALSE;
-    if (!hWndAx) {
+    if (!hOverlay || !EnsureAtl()) return FALSE;
+    if (!hOverlayAx) {
         RECT rc;
-        GetClientRect(hWndDiff, &rc);
-        hWndAx = CreateWindowExW(0, L"AtlAxWin", L"Shell.Explorer.2", WS_CHILD | WS_VISIBLE,
-                                 0, 0, rc.right - rc.left, rc.bottom - rc.top, hWndDiff, (HMENU)1, hInstanceDLL, NULL);
-        if (!hWndAx) return FALSE;
+        GetClientRect(hOverlay, &rc);
+        hOverlayAx = CreateWindowExW(0, L"AtlAxWin", L"Shell.Explorer.2", WS_CHILD | WS_VISIBLE,
+                                     0, 0, rc.right - rc.left, rc.bottom - rc.top, hOverlay, (HMENU)1, hInstanceDLL, NULL);
+        if (!hOverlayAx) return FALSE;
     }
-    if (FAILED(pAtlAxGetControl(hWndAx, &unk)) || !unk) return FALSE;
+    if (FAILED(pAtlAxGetControl(hOverlayAx, &unk)) || !unk) return FALSE;
     if (FAILED(IUnknown_QueryInterface(unk, &IID_IWebBrowser2, (void **)&lpBrowser)) || !lpBrowser) {
         IUnknown_Release(unk);
         return FALSE;
@@ -521,52 +589,78 @@ static BOOL TryWritePending(void)
     return FALSE;
 }
 
-static void CleanupBrowser(void)
+static void CleanupOverlayResources(void)
 {
-    KillTimer(hWndDiff, 1);
+    if (hOverlay) KillTimer(hOverlay, 1);
     if (lpBrowser) {
         IWebBrowser2_Release(lpBrowser);
         lpBrowser = NULL;
     }
-    hWndAx = NULL;
+    hOverlayAx = NULL;
     bNavigated = FALSE;
     if (wpPendingHtml) {
         free(wpPendingHtml);
         wpPendingHtml = NULL;
     }
+    nComparedFrameID = 0;
 }
 
-static LRESULT CALLBACK DiffWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+static void CloseOverlay(void)
+{
+    if (hOverlay) {
+        HWND hwnd = hOverlay;
+        hOverlay = NULL;
+        DestroyWindow(hwnd);
+    }
+    CleanupOverlayResources();
+    if (hMainWnd) {
+        HWND hEdit = (HWND)SendMessage(hMainWnd, AKD_GETFRAMEINFO, FI_WNDEDIT, 0);
+        if (hEdit) SetFocus(hEdit);
+    }
+}
+
+static void ResizeOverlayToParent(HWND hwnd)
+{
+    RECT rc;
+    HWND parent = GetParent(hwnd);
+    if (!parent) return;
+    GetClientRect(parent, &rc);
+    MoveWindow(hwnd, 0, 0, rc.right - rc.left, rc.bottom - rc.top, TRUE);
+}
+
+static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     if (msg == WM_SIZE) {
-        if (hWndAx) MoveWindow(hWndAx, 0, 0, LOWORD(lParam), HIWORD(lParam), TRUE);
+        if (hOverlayAx) MoveWindow(hOverlayAx, 0, 0, LOWORD(lParam), HIWORD(lParam), TRUE);
         return 0;
     }
     if (msg == WM_TIMER) {
         if (wParam == 1 && TryWritePending()) KillTimer(hwnd, 1);
         return 0;
     }
-    if (msg == WM_CLOSE) {
-        DestroyWindow(hwnd);
+    if (msg == WM_APP_RESIZE_OVERLAY) {
+        ResizeOverlayToParent(hwnd);
+        return 0;
+    }
+    if (msg == WM_APP_CLOSE_OVERLAY) {
+        CloseOverlay();
         return 0;
     }
     if (msg == WM_DESTROY) {
-        CleanupBrowser();
-        hWndDiff = NULL;
+        KillTimer(hwnd, 1);
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-static BOOL CreateDiffWindow(const wchar_t *title)
+static BOOL CreateOverlay(void)
 {
     WNDCLASSEXW wc;
-    RECT work, rcMain;
-    int w = 1100, h = 720, x, y;
+    RECT rc;
 
-    if (hWndDiff) {
-        DestroyWindow(hWndDiff);
-        hWndDiff = NULL;
+    if (!hMdiClient) {
+        hMdiClient = FindWindowExW(hMainWnd, NULL, L"MDIClient", NULL);
+        if (!hMdiClient) return FALSE;
     }
     OleInitialize(NULL);
     if (!EnsureAtl()) {
@@ -575,38 +669,50 @@ static BOOL CreateDiffWindow(const wchar_t *title)
     }
     ZeroMemory(&wc, sizeof(wc));
     wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = DiffWndProc;
+    wc.lpfnWndProc = OverlayProc;
     wc.hInstance = hInstanceDLL;
     wc.hCursor = LoadCursorW(NULL, MAKEINTRESOURCEW(32512));
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-    wc.lpszClassName = L"AkelPadDiffWindow";
+    wc.lpszClassName = L"AkelPadDiffOverlay";
     RegisterClassExW(&wc);
 
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-    if (w > (work.right - work.left) - 40) w = (work.right - work.left) - 40;
-    if (h > (work.bottom - work.top) - 40) h = (work.bottom - work.top) - 40;
-    if (hMainWnd && GetWindowRect(hMainWnd, &rcMain)) {
-        x = (rcMain.left + rcMain.right - w) / 2;
-        y = (rcMain.top + rcMain.bottom - h) / 2;
-    } else {
-        x = (work.left + work.right - w) / 2;
-        y = (work.top + work.bottom - h) / 2;
-    }
-    if (x < work.left) x = work.left;
-    if (y < work.top) y = work.top;
-    if (x + w > work.right) x = work.right - w;
-    if (y + h > work.bottom) y = work.bottom - h;
-
-    hWndDiff = CreateWindowExW(0, wc.lpszClassName, title, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-                               x, y, w, h, hMainWnd, NULL, hInstanceDLL, NULL);
-    if (!hWndDiff) return FALSE;
-    ShowWindow(hWndDiff, SW_SHOW);
-    UpdateWindow(hWndDiff);
+    GetClientRect(hMdiClient, &rc);
+    hOverlay = CreateWindowExW(0, wc.lpszClassName, L"Сравнение файлов",
+                               WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                               0, 0, rc.right - rc.left, rc.bottom - rc.top,
+                               hMdiClient, NULL, hInstanceDLL, NULL);
+    if (!hOverlay) return FALSE;
+    SetWindowPos(hOverlay, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     if (!InitBrowser()) {
-        DestroyWindow(hWndDiff);
+        DestroyWindow(hOverlay);
+        hOverlay = NULL;
         return FALSE;
     }
     return TRUE;
+}
+
+/* ---------- main window hook ---------- */
+
+static LRESULT CALLBACK NewMainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    LRESULT lResult = NewMainProcData->NextProc(hWnd, uMsg, wParam, lParam);
+    if (uMsg == WM_SIZE) {
+        if (hOverlay) PostMessage(hOverlay, WM_APP_RESIZE_OVERLAY, 0, 0);
+    } else if (uMsg == AKDN_FRAME_ACTIVATE) {
+        FRAMEDATA *fr = (FRAMEDATA *)lParam;
+        if (hOverlay && nComparedFrameID && fr && fr->nFrameID != nComparedFrameID)
+            PostMessage(hOverlay, WM_APP_CLOSE_OVERLAY, 0, 0);
+    }
+    return lResult;
+}
+
+static void InstallHook(void)
+{
+    if (!bHookInstalled) {
+        bHookInstalled = TRUE;
+        NewMainProcData = NULL;
+        SendMessage(hMainWnd, AKD_SETMAINPROC, (WPARAM)NewMainProc, (LPARAM)&NewMainProcData);
+    }
 }
 
 /* ---------- compare ---------- */
@@ -628,38 +734,29 @@ static wchar_t *GetFrameText(FRAMEDATA *fr)
 
 static void DoCompare(void)
 {
-    int count = (int)SendMessage(hMainWnd, AKD_FRAMESTATS, FWS_COUNTALL, 0);
-    FRAMEDATA *f1 = NULL, *f2 = NULL, *cur;
+    FRAMEDATA *left = NULL, *right = NULL;
     wchar_t *t1 = NULL, *t2 = NULL;
     Line *A = NULL, *B = NULL;
     int na = 0, nb = 0;
     EditBuf eb = {0};
     wchar_t *html = NULL;
-    wchar_t title[MAX_PATH];
 
-    if (count < 2) {
-        MessageBoxW(hMainWnd, L"Откройте два файла (две вкладки), затем нажмите «Сравнить» ещё раз.", L"Сравнение файлов", MB_OK | MB_ICONINFORMATION);
+    if (hOverlay) {
+        CloseOverlay();
         return;
     }
-    cur = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_CURRENT, 0);
-    if (count == 2) {
-        f1 = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_BYINDEX, 1);
-        f2 = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_BYINDEX, 2);
-    } else {
-        f2 = cur;
-        f1 = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_TABPREV, (LPARAM)cur);
-        if (!f1) f1 = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_BYINDEX, 1);
-        if (f1 == f2) {
-            f1 = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_BYINDEX, 1);
-            if (f1 == f2) f1 = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_BYINDEX, 2);
-        }
-    }
-    if (!f1 || !f2 || f1 == f2) {
-        MessageBoxW(hMainWnd, L"Не удалось выбрать два документа для сравнения.", L"Сравнение файлов", MB_OK | MB_ICONWARNING);
+    right = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_CURRENT, 0);
+    if (!right) {
+        MessageBoxW(hMainWnd, L"Нет активного документа.", L"Сравнение файлов", MB_OK | MB_ICONINFORMATION);
         return;
     }
-    t1 = GetFrameText(f1);
-    t2 = GetFrameText(f2);
+    left = (FRAMEDATA *)SendMessage(hMainWnd, AKD_FRAMEFINDW, FWF_TABPREV, (LPARAM)right);
+    if (!left) {
+        MessageBoxW(hMainWnd, L"Слева от активной вкладки нет файла для сравнения.\nПереключитесь на вкладку, у которой есть сосед слева.", L"Сравнение файлов", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    t1 = GetFrameText(left);
+    t2 = GetFrameText(right);
     if (!t1 || !t2) {
         if (t1) SendMessage(hMainWnd, AKD_FREETEXT, 0, (LPARAM)t1);
         if (t2) SendMessage(hMainWnd, AKD_FREETEXT, 0, (LPARAM)t2);
@@ -669,23 +766,23 @@ static void DoCompare(void)
     A = split_lines(t1, (int)wcslen(t1), &na);
     B = split_lines(t2, (int)wcslen(t2), &nb);
     if (!A || !B || na > DIFF_MAX_LINES || nb > DIFF_MAX_LINES) {
-        free(A);
-        free(B);
+        free(A); free(B);
         SendMessage(hMainWnd, AKD_FREETEXT, 0, (LPARAM)t1);
         SendMessage(hMainWnd, AKD_FREETEXT, 0, (LPARAM)t2);
         MessageBoxW(hMainWnd, L"Файл слишком большой для построчного сравнения (более 20000 строк).", L"Сравнение файлов", MB_OK | MB_ICONWARNING);
         return;
     }
     lcs_rec(A, 0, na, B, 0, nb, &eb);
-    html = build_diff_html(A, na, B, nb, &eb, f1, f2);
-    wsprintfW(title, L"Сравнение файлов: %s ↔ %s", f1->wszFile[0] ? f1->wszFile : L"(без имени)", f2->wszFile[0] ? f2->wszFile : L"(без имени)");
-    if (html && CreateDiffWindow(title)) {
+    html = build_diff_html(A, na, B, nb, &eb, left, right);
+    if (html && CreateOverlay()) {
+        nComparedFrameID = right->nFrameID;
         if (wpPendingHtml) free(wpPendingHtml);
         wpPendingHtml = html;
         html = NULL;
-        if (!TryWritePending()) SetTimer(hWndDiff, 1, 80, NULL);
+        if (!TryWritePending()) SetTimer(hOverlay, 1, 80, NULL);
+    } else if (html) {
+        free(html);
     }
-    if (html) free(html);
     free(eb.p);
     free(A);
     free(B);
@@ -698,6 +795,7 @@ void __declspec(dllexport) Main(PLUGINDATA *pd)
     pd->dwSupport |= PDS_SUPPORTALL;
     if (pd->dwSupport & PDS_GETSUPPORT) return;
     if (!bInitCommon) InitCommon(pd);
+    InstallHook();
 
     if (pd->lParam) {
         INT_PTR nAction = IsExtCallParamValid(pd->lParam, 1) ? GetExtCallParam(pd->lParam, 1) : 0;
@@ -705,6 +803,5 @@ void __declspec(dllexport) Main(PLUGINDATA *pd)
         pd->nUnload = UD_NONUNLOAD_UNCHANGE;
         return;
     }
-    /* auto-load at startup: stay in memory, do nothing yet */
     pd->nUnload = UD_NONUNLOAD_ACTIVE;
 }
