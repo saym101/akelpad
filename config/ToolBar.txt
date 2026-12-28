@@ -21,6 +21,8 @@ SEPARATOR
 "" Command(4209) Icon("%a\AkelFiles\ICO\View\04.ico")
 SEPARATOR
 "Сравнить с вкладкой слева (повторно — закрыть)" Call("Diff::Main", 1) Icon("%a\AkelFiles\ICO\Diff\compare.ico")
+"Проверить YAML (активный файл)" Call("YamlCheck::Main", 1) Icon("%a\AkelFiles\ICO\Tools\yaml.ico")
+"Копировать в буфер с LF (для Linux)" Call("Scripts::Main", 1, "CopyLF.js") Icon("%a\AkelFiles\ICO\Tools\lf.ico")
 SET(64, If(`Call("Scripts::Main", 4, "EvalCmd.js", 'var f=AkelPad.GetEditFile(0).toLowerCase(); if (f.substr(f.length-3)==String.fromCharCode(46,109,100)) AkelPad.ScriptExitCode(1);')`))
 BREAK
 "Жирный" Call("Scripts::Main", 1, "Markdown.js", "bold") Icon("%a\AkelFiles\ICO\Markdown\bold.ico")
