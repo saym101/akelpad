@@ -979,6 +979,8 @@ void _WinMain()
 
   //Read only few options
   hReadOptions=ReadOptions(&moInit, &fdInit, PCL_ONLOAD, NULL);
+  //Always keep only one copy of an opened file in the editor
+  moInit.bSingleOpenFile=TRUE;
   xmemcpy(&moCur, &moInit, sizeof(MAINOPTIONS));
   nMDI=moInit.nMDI;
 
