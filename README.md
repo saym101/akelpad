@@ -8,8 +8,8 @@
 
 Личный лёгкий форк текстового редактора **AkelPad** для Windows: быстрый запуск, минимум памяти, `.txt` / `.md` и код, без Electron и тяжёлых библиотек.
 
-> **В основе — честно спизженный AkelPad** 😄  
-> Исходный проект: [AkelPad](https://sourceforge.net/projects/akelpad/), SVN trunk `r4554` (4.10.0 dev, 04.12.2026), лицензия **BSD** (см. исходные файлы и сайт проекта). Всё, что ниже, — наши доработки поверх него.
+> **В основе — AkelPad** — открытый редактор под лицензией BSD.  
+> Исходный проект: [AkelPad](https://sourceforge.net/projects/akelpad/), SVN trunk `r4554` (4.10.0 dev, 04.12.2026). Всё, что ниже, — доработки форка поверх него.
 
 ### Что добавлено и изменено
 
@@ -79,8 +79,8 @@ node tests/markdown-script.test.js
 
 A lightweight personal fork of **AkelPad** for Windows: fast startup, low memory usage, `.txt` / `.md` and code editing, no Electron, no heavy dependencies.
 
-> **Based on the honestly stolen AkelPad** 😄  
-> Upstream: [AkelPad](https://sourceforge.net/projects/akelpad/), SVN trunk `r4554` (4.10.0 dev, 2026-12-04), **BSD** license (see upstream sources and website). Everything below is our work on top of it.
+> **Based on AkelPad**, an open-source editor under the BSD license.  
+> Upstream: [AkelPad](https://sourceforge.net/projects/akelpad/), SVN trunk `r4554` (4.10.0 dev, 2026-12-04). Everything below is fork work on top of it.
 
 ### What was added / changed
 
