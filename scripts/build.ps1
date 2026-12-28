@@ -61,10 +61,10 @@ if ($Stage) {
     if (Test-Path $tbIni) {
         Copy-Item $tbIni (Join-Path $Stage 'AkelFiles\Plugs\ToolBar.ini') -Force
     }
-    $mdIco = Join-Path $root 'AkelFiles\ICO\Markdown'
-    if (Test-Path $mdIco) {
-        New-Item -ItemType Directory -Force (Join-Path $Stage 'AkelFiles\ICO\Markdown') | Out-Null
-        Copy-Item (Join-Path $mdIco '*.ico') (Join-Path $Stage 'AkelFiles\ICO\Markdown') -Force
+    $icoRoot = Join-Path $root 'AkelFiles\ICO'
+    if (Test-Path $icoRoot) {
+        New-Item -ItemType Directory -Force (Join-Path $Stage 'AkelFiles\ICO') | Out-Null
+        Copy-Item (Join-Path $icoRoot '*') (Join-Path $Stage 'AkelFiles\ICO') -Recurse -Force
     }
     foreach ($d in Get-ChildItem (Join-Path $root 'AkelFiles\Plugs') -Directory) {
         $plugs = Join-Path $d.FullName 'Plugs'
@@ -84,12 +84,14 @@ if ($Stage) {
     $akelIni = Join-Path $Stage 'AkelPad.ini'
     if (Test-Path $akelIni) {
         $iniText = [IO.File]::ReadAllText($akelIni, [Text.Encoding]::Unicode)
-        if ($iniText -notmatch 'MdPreview::Main=') {
-            if ($iniText -match '\[Plugs\]') {
-                $iniText = [regex]::Replace($iniText, '(\[Plugs\]\r?\n)', '${1}MdPreview::Main=65536' + "`r`n", 1)
-                [IO.File]::WriteAllText($akelIni, $iniText, (New-Object Text.UnicodeEncoding($false, $true)))
-                Write-Host '  MdPreview::Main добавлен в [Plugs]'
+        if ($iniText -match '\[Plugs\]') {
+            foreach ($fn in 'MdPreview::Main', 'Diff::Main') {
+                if ($iniText -notmatch [regex]::Escape($fn + '=')) {
+                    $iniText = [regex]::Replace($iniText, '(\[Plugs\]\r?\n)', '${1}' + $fn + '=65536' + "`r`n", 1)
+                    Write-Host "  $fn добавлен в [Plugs]"
+                }
             }
+            [IO.File]::WriteAllText($akelIni, $iniText, (New-Object Text.UnicodeEncoding($false, $true)))
         }
     }
     Remove-Item (Join-Path $Stage 'AkelFiles\Plugs\Coder\cache') -ErrorAction SilentlyContinue
