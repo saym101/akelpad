@@ -4,8 +4,6 @@
 "" Command(4106) Icon("%a\AkelFiles\ICO\File\08.ico")
 SEPARATOR
 "" Command(4108) Icon("%a\AkelFiles\ICO\File\12.ico")
-"Открыть проект" Call("SidePanel::Main", 1) Icon("%a\AkelFiles\ICO\Tools\project.ico")
-"Показать/скрыть боковую панель" Call("SidePanel::Main", 3) Icon("%a\AkelFiles\ICO\Markdown\preview.ico")
 SEPARATOR
 "" Command(4153) Icon("%a\AkelFiles\ICO\Edit\03.ico")
 "" Command(4154) Icon("%a\AkelFiles\ICO\Edit\04.ico")
@@ -27,6 +25,9 @@ SEPARATOR
 "Копировать в буфер с LF (для Linux)" Call("Scripts::Main", 1, "CopyLF.js") Icon("%a\AkelFiles\ICO\Tools\lf.ico")
 "XML-дерево (показать/скрыть)" Call("SidePanel::Main", 4) Icon("%a\AkelFiles\ICO\Tools\xml.ico")
 "Запустить в связанной программе" Call("RunFile::Main", 1) Icon("%a\AkelFiles\ICO\Tools\run.ico")
+SEPARATOR
+"Открыть проект" Call("SidePanel::Main", 1) Icon("%a\AkelFiles\ICO\Tools\project.ico")
+"Показать/скрыть боковую панель" Call("SidePanel::Main", 3) Icon("%a\AkelFiles\ICO\Markdown\preview.ico")
 SET(64, If(`Call("Scripts::Main", 4, "EvalCmd.js", 'var f=AkelPad.GetEditFile(0).toLowerCase(); if (!f || f.substr(f.length-3)==String.fromCharCode(46,109,100) || f.substr(f.length-9)==String.fromCharCode(46,109,97,114,107,100,111,119,110) || f.substr(f.length-6)==String.fromCharCode(46,109,100,111,119,110) || f.substr(f.length-6)==String.fromCharCode(46,109,107,100,110)) AkelPad.ScriptExitCode(1);')`))
 BREAK
 "Жирный" Call("Scripts::Main", 1, "Markdown.js", "bold") Icon("%a\AkelFiles\ICO\Markdown\bold.ico")
