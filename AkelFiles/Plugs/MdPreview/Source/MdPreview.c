@@ -11,6 +11,7 @@
 #define DOCK_WIDTH 380
 #define DOCK_HEIGHT 600
 #define DOCK_RESIZE_EDGE 6
+#define DLLA_MDPREVIEW_TOGGLE 1
 
 #ifndef AEM_GETLINENUMBER
 #define AEM_GETLINENUMBER (WM_USER + 2105)
@@ -39,6 +40,7 @@ static DWORD dwLastHash = 0;
 static BOOL bLastMd = FALSE;
 static int nLastCaretLine = -1;
 static BOOL bNeedScroll = FALSE;
+static BOOL bPreviewEnabled = TRUE;
 
 static void InitCommon(PLUGINDATA *pd);
 static void InitMain(void);
@@ -342,6 +344,20 @@ static BOOL ScrollPreviewToLine(int line)
     return ok;
 }
 
+static BOOL IsExtCallParamValid(LPARAM lParam, int nIndex)
+{
+    if (lParam && *((INT_PTR *)lParam) >= (INT_PTR)((nIndex + 1) * sizeof(INT_PTR)))
+        return TRUE;
+    return FALSE;
+}
+
+static INT_PTR GetExtCallParam(LPARAM lParam, int nIndex)
+{
+    if (lParam && *((INT_PTR *)lParam) >= (INT_PTR)((nIndex + 1) * sizeof(INT_PTR)))
+        return *(((INT_PTR *)lParam) + nIndex);
+    return 0;
+}
+
 static void UpdatePreview(void)
 {
     HWND hEdit;
@@ -350,6 +366,20 @@ static void UpdatePreview(void)
     int nCaretLine = 0;
 
     if (!lpDock || !hMainWnd) return;
+
+    if (!bPreviewEnabled) {
+        if (bDockShown) {
+            SendMessage(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);
+            bDockShown = FALSE;
+            SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
+        }
+        hLastEdit = NULL;
+        dwLastHash = 0;
+        bLastMd = FALSE;
+        nLastCaretLine = -1;
+        bNeedScroll = FALSE;
+        return;
+    }
 
     hEdit = (HWND)SendMessage(hMainWnd, AKD_GETFRAMEINFO, FI_WNDEDIT, 0);
     file = (const wchar_t *)SendMessage(hMainWnd, AKD_GETFRAMEINFO, FI_FILEW, 0);
@@ -462,6 +492,17 @@ void __declspec(dllexport) Main(PLUGINDATA *pd)
     if (pd->dwSupport & PDS_GETSUPPORT) return;
 
     if (!bInitCommon) InitCommon(pd);
+
+    if (pd->lParam)
+    {
+        INT_PTR nAction = IsExtCallParamValid(pd->lParam, 1) ? GetExtCallParam(pd->lParam, 1) : 0;
+        if (nAction == DLLA_MDPREVIEW_TOGGLE)
+        {
+            bPreviewEnabled = !bPreviewEnabled;
+            pd->nUnload = UD_NONUNLOAD_UNCHANGE;
+            return;
+        }
+    }
 
     if (bInitMain) {
         UninitMain();

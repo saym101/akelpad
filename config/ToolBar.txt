@@ -38,4 +38,6 @@ SEPARATOR
 "Ссылка" Call("Scripts::Main", 1, "Markdown.js", "link") Icon("%a\AkelFiles\ICO\Markdown\link.ico")
 "Таблица" Call("Scripts::Main", 1, "Markdown.js", "table") Icon("%a\AkelFiles\ICO\Markdown\table.ico")
 "Разделитель" Call("Scripts::Main", 1, "Markdown.js", "hr") Icon("%a\AkelFiles\ICO\Markdown\hr.ico")
+SEPARATOR
+"Показать/скрыть предпросмотр" Call("MdPreview::Main", 1) Icon("%a\AkelFiles\ICO\Markdown\preview.ico")
 UNSET(64)

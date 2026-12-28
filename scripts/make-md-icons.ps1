@@ -83,5 +83,19 @@ New-MdIcon 'table' {
     $g.DrawLine($pen, 8, 3, 8, 13)
 }
 New-MdIcon 'hr' { param($g) $g.DrawLine($pen, 2, 8, 14, 8) }
+New-MdIcon 'preview' {
+    param($g)
+    $light = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 198, 220, 244))
+    $g.FillRectangle($light, 2, 3, 5, 10)
+    $light.Dispose()
+    $g.DrawRectangle($pen, 2, 3, 12, 10)
+    $g.DrawLine($pen, 7, 3, 7, 13)
+    $thin = New-Object System.Drawing.Pen($accent, 1.2)
+    $g.DrawLine($thin, 9, 6, 12, 6)
+    $g.DrawLine($thin, 9, 9, 12, 9)
+    $g.DrawLine($thin, 4, 6, 5, 6)
+    $g.DrawLine($thin, 4, 9, 5, 9)
+    $thin.Dispose()
+}
 
 Write-Host "Icons written to ${outDir}: $((Get-ChildItem $outDir -Filter *.ico).Count)"
