@@ -1743,6 +1743,82 @@ BOOL SaveChanged(DWORD dwPrompt)
   return TRUE;
 }
 
+static BOOL SuggestedNameIsLetter(wchar_t ch)
+{
+  if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z')) return TRUE;
+  if ((ch >= 0x0410 && ch <= 0x044F) || ch == 0x0401 || ch == 0x0451) return TRUE;
+  if (ch >= 0x00C0 && ch <= 0x024F) return TRUE;
+  if (ch >= 0x0370 && ch <= 0x03FF) return TRUE;
+  return IsCharAlphaW(ch) ? TRUE : FALSE;
+}
+
+static BOOL SuggestedNameEndsMd(const wchar_t *wszName)
+{
+  int nLen = (int)xstrlenW(wszName);
+  if (nLen < 3) return FALSE;
+  return (wszName[nLen - 3] == L'.' &&
+          (wszName[nLen - 2] == L'm' || wszName[nLen - 2] == L'M') &&
+          (wszName[nLen - 1] == L'd' || wszName[nLen - 1] == L'D'));
+}
+
+//Build a suggested file name for an untitled document from its first line.
+//Leading markdown/formatting characters before the first letter are skipped,
+//and the default ".md" extension is appended.
+static void SuggestedSaveNameFromFirstLine(FRAMEDATA *lpFrame, wchar_t *wszOut, int nOutMax)
+{
+  static const wchar_t *wszBad = L"<>:\"/\\|?*";
+  wchar_t wszLine[512];
+  int nLen, i, start = -1, o = 0, lastSpace = 0;
+
+  if (!wszOut || nOutMax < 12) return;
+  wszOut[0] = L'\0';
+  if (!lpFrame || !lpFrame->ei.hWndEdit) return;
+
+  *(WORD *)wszLine = 510;
+  nLen = (int)SendMessageW(lpFrame->ei.hWndEdit, EM_GETLINEW, 0, (LPARAM)wszLine);
+  if (nLen < 0) nLen = 0;
+  if (nLen > 510) nLen = 510;
+  while (nLen > 0 && (wszLine[nLen - 1] == L'\r' || wszLine[nLen - 1] == L'\n')) nLen--;
+  wszLine[nLen] = L'\0';
+
+  for (i = 0; i < nLen; i++)
+  {
+    if (SuggestedNameIsLetter(wszLine[i]))
+    {
+      start = i;
+      break;
+    }
+  }
+  if (start < 0) return;
+
+  for (i = start; i < nLen && o < nOutMax - 8 && o < 120; i++)
+  {
+    wchar_t ch = wszLine[i];
+    if (ch < 0x20 || ch == 0x7F || wcschr(wszBad, ch)) ch = L' ';
+    if (ch == L' ')
+    {
+      if (o == 0 || lastSpace) continue;
+      lastSpace = 1;
+    }
+    else lastSpace = 0;
+    wszOut[o++] = ch;
+  }
+  while (o > 0 && (wszOut[o - 1] == L' ' || wszOut[o - 1] == L'.')) o--;
+  if (o == 0)
+  {
+    wszOut[0] = L'\0';
+    return;
+  }
+  wszOut[o] = L'\0';
+  if (!SuggestedNameEndsMd(wszOut) && o + 3 < nOutMax)
+  {
+    wszOut[o++] = L'.';
+    wszOut[o++] = L'm';
+    wszOut[o++] = L'd';
+    wszOut[o] = L'\0';
+  }
+}
+
 BOOL DoFileSaveAs(int nDialogCodePage, BOOL bDialogBOM)
 {
   OPENFILENAME_2000W ofn;
@@ -1792,6 +1868,11 @@ BOOL DoFileSaveAs(int nDialogCodePage, BOOL bDialogBOM)
         //Append dot to filename for file without extention
         //to avoid appending default extention during "Save as".
         xprintfW(wszOfnFileList, L"%s.", wpFileName);
+      }
+      else if (!lpFrameCurrent->wszFile[0])
+      {
+        //New untitled document: suggest file name from the first line
+        SuggestedSaveNameFromFirstLine(lpFrameCurrent, wszOfnFileList, MAX_PATH);
       }
       nOfnStreamOffset=0;
     }

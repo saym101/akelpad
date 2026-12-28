@@ -36,11 +36,12 @@ static PFN_AtlAxGetControl pAtlAxGetControl = NULL;
 static BOOL bNavigated = FALSE;
 static BOOL bDockShown = FALSE;
 static HWND hLastEdit = NULL;
+static HWND hActiveEdit = NULL;
 static DWORD dwLastHash = 0;
 static BOOL bLastMd = FALSE;
 static int nLastCaretLine = -1;
 static BOOL bNeedScroll = FALSE;
-static BOOL bPreviewEnabled = TRUE;
+static BOOL bPreviewEnabled = FALSE;
 
 static void InitCommon(PLUGINDATA *pd);
 static void InitMain(void);
@@ -92,7 +93,8 @@ static BOOL TailEqualsCI(const wchar_t *path, const wchar_t *suffix)
 
 static BOOL IsMarkdownFile(const wchar_t *path)
 {
-    if (!path || !*path) return FALSE;
+    /* New/untitled documents are treated as Markdown by default. */
+    if (!path || !*path) return TRUE;
     return TailEqualsCI(path, L".md") || TailEqualsCI(path, L".markdown") ||
            TailEqualsCI(path, L".mdown") || TailEqualsCI(path, L".mkdn");
 }
@@ -367,6 +369,26 @@ static void UpdatePreview(void)
 
     if (!lpDock || !hMainWnd) return;
 
+    hEdit = (HWND)SendMessage(hMainWnd, AKD_GETFRAMEINFO, FI_WNDEDIT, 0);
+    if (hEdit != hActiveEdit) {
+        BOOL bHadActive = (hActiveEdit != NULL);
+        hActiveEdit = hEdit;
+        if (bHadActive || !hEdit) {
+            /* Opening/switching to another document always keeps preview closed. */
+            bPreviewEnabled = FALSE;
+            if (bDockShown) {
+                SendMessage(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);
+                bDockShown = FALSE;
+                SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
+            }
+            hLastEdit = NULL;
+            dwLastHash = 0;
+            bLastMd = FALSE;
+            nLastCaretLine = -1;
+            bNeedScroll = FALSE;
+        }
+    }
+
     if (!bPreviewEnabled) {
         if (bDockShown) {
             SendMessage(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);
@@ -381,9 +403,8 @@ static void UpdatePreview(void)
         return;
     }
 
-    hEdit = (HWND)SendMessage(hMainWnd, AKD_GETFRAMEINFO, FI_WNDEDIT, 0);
     file = (const wchar_t *)SendMessage(hMainWnd, AKD_GETFRAMEINFO, FI_FILEW, 0);
-    isMd = (hEdit && file && IsMarkdownFile(file)) ? TRUE : FALSE;
+    isMd = (hEdit && IsMarkdownFile(file)) ? TRUE : FALSE;
 
     if (!isMd) {
         if (bDockShown) {
@@ -478,6 +499,7 @@ static void UninitMain(void)
     bNavigated = FALSE;
     bDockShown = FALSE;
     hLastEdit = NULL;
+    hActiveEdit = NULL;
     dwLastHash = 0;
     bLastMd = FALSE;
     nLastCaretLine = -1;
@@ -499,6 +521,7 @@ void __declspec(dllexport) Main(PLUGINDATA *pd)
         if (nAction == DLLA_MDPREVIEW_TOGGLE)
         {
             bPreviewEnabled = !bPreviewEnabled;
+            if (bInitMain) UpdatePreview();
             pd->nUnload = UD_NONUNLOAD_UNCHANGE;
             return;
         }
