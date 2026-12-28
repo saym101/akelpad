@@ -4925,6 +4925,18 @@ LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       {
         return DoFileReopenAs(OD_ADT_DETECTBOM, lpFrameCurrent->ei.nCodePage, FALSE);
       }
+      case IDM_FILE_OPENPROJECT:
+      {
+        PLUGINCALLSENDW pcs;
+        INT_PTR params[2];
+        params[0]=(INT_PTR)(2 * sizeof(INT_PTR));
+        params[1]=1;
+        xmemset(&pcs, 0, sizeof(pcs));
+        pcs.pFunction=L"SidePanel::Main";
+        pcs.lParam=(LPARAM)params;
+        SendMessage(hMainWnd, AKD_DLLCALLW, 0, (LPARAM)&pcs);
+        return pcs.nResult;
+      }
       case IDM_FILE_SAVE:
       {
         return DoFileSave();

@@ -89,7 +89,7 @@ if ($Stage) {
     if (Test-Path $akelIni) {
         $iniText = [IO.File]::ReadAllText($akelIni, [Text.Encoding]::Unicode)
         if ($iniText -match '\[Plugs\]') {
-            foreach ($fn in 'MdPreview::Main', 'Diff::Main', 'YamlCheck::Main', 'XmlTree::Main', 'RunFile::Main') {
+            foreach ($fn in 'MdPreview::Main', 'Diff::Main', 'YamlCheck::Main', 'XmlTree::Main', 'RunFile::Main', 'SidePanel::Main') {
                 if ($iniText -notmatch [regex]::Escape($fn + '=')) {
                     $iniText = [regex]::Replace($iniText, '(\[Plugs\]\r?\n)', '${1}' + $fn + '=65536' + "`r`n", 1)
                     Write-Host "  $fn добавлен в [Plugs]"

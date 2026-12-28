@@ -69,6 +69,7 @@ static HWND hWndTree = NULL;
 static DOCK *lpDock = NULL;
 static BOOL bDockShown = FALSE;
 static BOOL bTreeEnabled = TRUE;
+static BOOL bEmbedded = FALSE;
 static HFONT hFontTree = NULL;
 
 static XmlDoc *gDoc = NULL;
@@ -869,6 +870,28 @@ static BOOL CreateDock(void)
         hFontTree = CreateFontIndirectW(&ncm.lfMessageFont);
     }
 
+    {
+        HWND hHost = (HWND)GetPropW(hMainWnd, L"AkelPadSidePanelHost");
+        if (hHost) {
+            bEmbedded = TRUE;
+            hWndDock = CreateWindowExW(0, wc.lpszClassName, L"XML",
+                                       WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                                       0, 0, XML_DOCK_WIDTH, XML_DOCK_HEIGHT,
+                                       hHost, NULL, hInstanceDLL, NULL);
+            if (!hWndDock) { bEmbedded = FALSE; return FALSE; }
+            hWndTree = CreateWindowExW(0, WC_TREEVIEWW, L"",
+                                       WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP |
+                                       TVS_HASLINES | TVS_LINESATROOT | TVS_HASBUTTONS |
+                                       TVS_SHOWSELALWAYS | TVS_FULLROWSELECT | TVS_DISABLEDRAGDROP,
+                                       0, 0, XML_DOCK_WIDTH - XML_RESIZE_EDGE, XML_DOCK_HEIGHT,
+                                       hWndDock, (HMENU)1, hInstanceDLL, NULL);
+            if (hWndTree && hFontTree) SendMessageW(hWndTree, WM_SETFONT, (WPARAM)hFontTree, TRUE);
+            bDockShown = TRUE;
+            SetTimer(hWndDock, XML_TIMER_ID, 300, NULL);
+            return TRUE;
+        }
+    }
+
     ZeroMemory(&dk, sizeof(dk));
     dk.dwFlags = 0;
     dk.nSide = DKS_LEFT;
@@ -914,6 +937,7 @@ static BOOL CreateDock(void)
 
 static void ShowDock(void)
 {
+    if (bEmbedded) { bDockShown = TRUE; return; }
     if (!lpDock) return;
     if (!bDockShown) {
         SendMessageW(hMainWnd, AKD_DOCK, DK_SHOW, (LPARAM)lpDock);
@@ -924,6 +948,13 @@ static void ShowDock(void)
 
 static void HideDock(void)
 {
+    if (bEmbedded) {
+        hLastEdit = NULL;
+        hLastParsedEdit = NULL;
+        nLastCaretLine = -1;
+        nLastCaretCol = -1;
+        return;
+    }
     if (!lpDock) return;
     if (bDockShown) {
         SendMessageW(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);

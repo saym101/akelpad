@@ -42,6 +42,7 @@ static BOOL bLastMd = FALSE;
 static int nLastCaretLine = -1;
 static BOOL bNeedScroll = FALSE;
 static BOOL bPreviewEnabled = FALSE;
+static BOOL bEmbedded = FALSE;
 
 static void InitCommon(PLUGINDATA *pd);
 static void InitMain(void);
@@ -177,6 +178,21 @@ static BOOL CreateDock(void)
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     wc.lpszClassName = L"AkelPadMdPreviewDock";
     RegisterClassExW(&wc);
+
+    {
+        HWND hHost = (HWND)GetPropW(hMainWnd, L"AkelPadSidePanelHost");
+        if (hHost) {
+            bEmbedded = TRUE;
+            bPreviewEnabled = TRUE;
+            hWndDock = CreateWindowExW(0, wc.lpszClassName, L"Markdown",
+                                       WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                                       0, 0, DOCK_WIDTH, DOCK_HEIGHT, hHost, NULL, hInstanceDLL, NULL);
+            if (!hWndDock) { bEmbedded = FALSE; return FALSE; }
+            bDockShown = TRUE;
+            SetTimer(hWndDock, TIMER_ID_PREVIEW, 250, NULL);
+            return TRUE;
+        }
+    }
 
     ZeroMemory(&dk, sizeof(dk));
     dk.dwFlags = 0;
@@ -367,7 +383,7 @@ static void UpdatePreview(void)
     BOOL isMd;
     int nCaretLine = 0;
 
-    if (!lpDock || !hMainWnd) return;
+    if ((!lpDock && !bEmbedded) || !hMainWnd) return;
 
     hEdit = (HWND)SendMessage(hMainWnd, AKD_GETFRAMEINFO, FI_WNDEDIT, 0);
     if (hEdit != hActiveEdit) {
@@ -375,11 +391,13 @@ static void UpdatePreview(void)
         hActiveEdit = hEdit;
         if (bHadActive || !hEdit) {
             /* Opening/switching to another document always keeps preview closed. */
-            bPreviewEnabled = FALSE;
-            if (bDockShown) {
-                SendMessage(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);
-                bDockShown = FALSE;
-                SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
+            if (!bEmbedded) {
+                bPreviewEnabled = FALSE;
+                if (bDockShown) {
+                    SendMessage(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);
+                    bDockShown = FALSE;
+                    SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
+                }
             }
             hLastEdit = NULL;
             dwLastHash = 0;
@@ -407,7 +425,7 @@ static void UpdatePreview(void)
     isMd = (hEdit && IsMarkdownFile(file)) ? TRUE : FALSE;
 
     if (!isMd) {
-        if (bDockShown) {
+        if (!bEmbedded && bDockShown) {
             SendMessage(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);
             bDockShown = FALSE;
             SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
@@ -423,9 +441,11 @@ static void UpdatePreview(void)
     nCaretLine = (int)SendMessage(hEdit, AEM_GETLINENUMBER, (WPARAM)AEGL_UNWRAPLINEFROMRICHOFFSET, (LPARAM)-1);
 
     if (!bDockShown) {
-        SendMessage(hMainWnd, AKD_DOCK, DK_SHOW, (LPARAM)lpDock);
+        if (!bEmbedded) {
+            SendMessage(hMainWnd, AKD_DOCK, DK_SHOW, (LPARAM)lpDock);
+            SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
+        }
         bDockShown = TRUE;
-        SendMessage(hMainWnd, AKD_RESIZE, 0, 0);
         bNeedScroll = TRUE;
     }
 

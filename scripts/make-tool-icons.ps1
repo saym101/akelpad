@@ -107,7 +107,33 @@ $g.Dispose()
 Save-Ico $bmp (Join-Path $outDir 'missing.ico')
 $bmp.Dispose()
 
+# --- project.ico: folder with blue plus ---
+$c = New-Canvas; $bmp = $c[0]; $g = $c[1]
+$folderBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 245, 190, 70))
+$g.FillRectangle($folderBrush, 1, 4, 14, 10)
+$g.DrawRectangle($docPen, 1, 4, 14, 10)
+$g.FillRectangle($folderBrush, 1, 2, 6, 3)
+$g.DrawRectangle($docPen, 1, 2, 6, 3)
+$g.DrawLine($bluePen, 9, 7, 13, 7)
+$g.DrawLine($bluePen, 11, 5, 11, 12)
+$g.Dispose()
+Save-Ico $bmp (Join-Path $outDir 'project.ico')
+$bmp.Dispose()
+
+# --- unlinked.ico: file page with amber dot ---
+$c = New-Canvas; $bmp = $c[0]; $g = $c[1]
+$g.FillRectangle($docBrush, 2, 1, 9, 12)
+$g.DrawRectangle($docPen, 2, 1, 9, 12)
+$amberBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 217, 119, 6))
+$g.FillEllipse($amberBrush, 8, 8, 7, 7)
+$g.DrawEllipse($docPen, 8, 8, 7, 7)
+$g.Dispose()
+Save-Ico $bmp (Join-Path $outDir 'unlinked.ico')
+$bmp.Dispose()
+
 Write-Output "Written $(Join-Path $outDir 'yaml.ico')"
+Write-Output "Written $(Join-Path $outDir 'project.ico')"
+Write-Output "Written $(Join-Path $outDir 'unlinked.ico')"
 Write-Output "Written $(Join-Path $outDir 'missing.ico')"
 Write-Output "Written $(Join-Path $outDir 'run.ico')"
 Write-Output "Written $(Join-Path $outDir 'lf.ico')"

@@ -1965,7 +1965,8 @@ typedef struct {
 #define IDM_FILE_SAVEAS_UTF8_NOBOM      4137  //Save file as UTF8 without BOM.
                                               //Return Value: see ESD_* defines.
                                               //
-#define IDM_FILE_CODEPAGEMENU           4140  //Show codepages context menu.
+#define IDM_FILE_CODEPAGEMENU           4140
+#define IDM_FILE_OPENPROJECT            4141  //Open project folder.  //Show codepages context menu.
                                               //Return Value: zero.
                                               //
 #define IDM_EDIT_FIRST                  4151  //Internal.

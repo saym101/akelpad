@@ -34,6 +34,13 @@ static HFONT hFontTitle = NULL;
 static HFONT hFontSub = NULL;
 static HFONT hFontList = NULL;
 static HWND hLastValidatedEdit = NULL;
+static BOOL bEmbedded = FALSE;
+static UINT YamlNotifyMsg(void)
+{
+    static UINT msg = 0;
+    if (!msg) msg = RegisterWindowMessageW(L"AkelPadSidePanelNotify");
+    return msg;
+}
 
 static int gHeaderColorR = 17, gHeaderColorG = 99, gHeaderColorB = 41;
 static wchar_t gHeaderTitle[160] = L"Проверка YAML";
@@ -1114,6 +1121,11 @@ static void PopulateList(void)
 
 static void ShowDock(void)
 {
+    if (bEmbedded) {
+        bDockShown = TRUE;
+        if (hWndDock) PostMessageW(GetParent(hWndDock), YamlNotifyMsg(), 1, (LPARAM)hWndDock);
+        return;
+    }
     if (!lpDock) return;
     if (!bDockShown) {
         SendMessage(hMainWnd, AKD_DOCK, DK_SHOW, (LPARAM)lpDock);
@@ -1124,6 +1136,11 @@ static void ShowDock(void)
 
 static void HideDock(void)
 {
+    if (bEmbedded) {
+        bDockShown = FALSE;
+        hLastValidatedEdit = NULL;
+        return;
+    }
     if (!lpDock) return;
     if (bDockShown) {
         SendMessage(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);
@@ -1266,7 +1283,7 @@ static LRESULT CALLBACK DockProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     }
     if (msg == WM_ERASEBKGND) return 1;
     if (msg == WM_TIMER) {
-        if (wParam == YC_TIMER_ID && bDockShown) {
+        if (wParam == YC_TIMER_ID && bDockShown && !bEmbedded) {
             HWND hCur = GetActiveEdit();
             if (!hCur || hCur != hLastValidatedEdit) HideDock();
         }
@@ -1367,6 +1384,38 @@ static BOOL CreateDock(void)
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     wc.lpszClassName = L"AkelPadYamlCheckDock";
     RegisterClassExW(&wc);
+
+    {
+        HWND hHost = (HWND)GetPropW(hMainWnd, L"AkelPadSidePanelHost");
+        if (hHost) {
+            bEmbedded = TRUE;
+            CreateUiFonts();
+            hWndDock = CreateWindowExW(0, wc.lpszClassName, L"Проверка YAML",
+                                       WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                                       0, 0, YC_DOCK_WIDTH, YC_DOCK_HEIGHT,
+                                       hHost, NULL, hInstanceDLL, NULL);
+            if (!hWndDock) { bEmbedded = FALSE; DestroyUiFonts(); return FALSE; }
+            hWndList = CreateWindowExW(0, WC_LISTVIEWW, L"",
+                                       WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER |
+                                       LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
+                                       1, YC_HEADER_H, YC_DOCK_WIDTH - YC_RESIZE_EDGE - 2, YC_DOCK_HEIGHT - YC_HEADER_H - 1,
+                                       hWndDock, (HMENU)(INT_PTR)YC_ID_LIST, hInstanceDLL, NULL);
+            if (hWndList) {
+                ListView_SetExtendedListViewStyle(hWndList, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP);
+                if (hFontList) SendMessage(hWndList, WM_SETFONT, (WPARAM)hFontList, TRUE);
+                ZeroMemory(&col, sizeof(col));
+                col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_FMT;
+                col.fmt = LVCFMT_RIGHT; col.cx = 46; col.pszText = L"Стр.";
+                SendMessage(hWndList, LVM_INSERTCOLUMNW, 0, (LPARAM)&col);
+                col.pszText = L"Столб.";
+                SendMessage(hWndList, LVM_INSERTCOLUMNW, 1, (LPARAM)&col);
+                col.fmt = LVCFMT_LEFT; col.cx = 300; col.pszText = L"Сообщение";
+                SendMessage(hWndList, LVM_INSERTCOLUMNW, 2, (LPARAM)&col);
+            }
+            SetTimer(hWndDock, YC_TIMER_ID, 250, NULL);
+            return TRUE;
+        }
+    }
 
     CreateUiFonts();
     if (!hFontTitle || !hFontSub) {

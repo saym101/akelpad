@@ -45,6 +45,7 @@ BEGIN
         MENUITEM "&New\tCtrl+N",                IDM_FILE_NEW
         MENUITEM "New &window\tCtrl+Shift+N",   IDM_FILE_CREATENEW
         MENUITEM "&Open...\tCtrl+O",            IDM_FILE_OPEN
+        MENUITEM "Open &project...",	IDM_FILE_OPENPROJECT
         MENUITEM "&Reopen\tF5",                 IDM_FILE_REOPEN
         MENUITEM SEPARATOR
         MENUITEM "&Save\tCtrl+S",               IDM_FILE_SAVE
