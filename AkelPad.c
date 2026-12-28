@@ -561,6 +561,7 @@ int nDocumentIndex=0;
 DWORD dwChangedPrompt=0;
 STACKASSOCICON hIconsStack={0};
 HIMAGELIST hImageList;
+int nMissingIconIndex=-1;
 HICON hIconEmpty=NULL;
 BOOL bTabPressing=FALSE;
 BOOL bFrameActivating=FALSE;
@@ -1757,6 +1758,16 @@ LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       SendMessage(hTab, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
       hImageList=ImageList_Create(16 /*GetSystemMetrics(SM_CXSMICON)*/, 16 /*GetSystemMetrics(SM_CYSMICON)*/, ILC_COLOR32|ILC_MASK, 0, 0);
       ImageList_SetBkColor(hImageList, CLR_NONE);
+      {
+        wchar_t wszMissingIcon[MAX_PATH];
+        HICON hIconMissing;
+        xprintfW(wszMissingIcon, L"%s\\AkelFiles\\ICO\\Tools\\missing.ico", wszExeDir);
+        if ((hIconMissing=(HICON)LoadImageW(NULL, wszMissingIcon, IMAGE_ICON, 16, 16, LR_LOADFROMFILE)))
+        {
+          nMissingIconIndex=ImageList_AddIcon(hImageList, hIconMissing);
+          DestroyIcon(hIconMissing);
+        }
+      }
       SendMessage(hTab, TCM_SETIMAGELIST, 0, (LPARAM)hImageList);
       SendMessage(hTab, TCM_SETEXTENDEDSTYLE, 0, TCS_EX_FLATSEPARATORS|TCS_EX_REGISTERDROP);
 
@@ -5528,9 +5539,10 @@ LRESULT CALLBACK MainProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
                   ReleaseCapture();
                 SendMessage(lpFrameCurrent->ei.hWndEdit, AEM_DRAGDROP, AEDD_STOPDRAG, 0);
 
-                API_LoadString(hLangModule, MSG_CANNOT_OPEN_FILE, wbuf, BUFFER_SIZE);
-                xprintfW(wszMsg, wbuf, lpFrameCurrent->wszFile);
-                API_MessageBox(hMainWnd, wszMsg, APP_MAIN_TITLEW, MB_OK|MB_ICONEXCLAMATION);
+                //Keep document open, mark unsaved (Ctrl+S recreates file), show red dot on tab.
+                if (!lpFrameCurrent->ei.bReadOnly)
+                  SetModifyStatus(lpFrameCurrent, TRUE);
+                UpdateTitle(lpFrameCurrent);
               }
               else
               {

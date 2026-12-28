@@ -29,6 +29,7 @@
 extern HANDLE hHeap;
 extern HANDLE hMutex;
 extern DWORD dwProcessId;
+extern int nMissingIconIndex;
 
 //WinMain
 extern MAINCREATE mc;
@@ -23236,6 +23237,9 @@ void UpdateTitle(FRAMEDATA *lpFrame)
       nIconIndex=0;
     }
     if (lpFrame->nStreamOffset) lpFrame->wszFile[lpFrame->nStreamOffset]=L':';
+
+    if (nMissingIconIndex >= 0 && lpFrame->wszFile[0] && !FileExistsWide(lpFrame->wszFile))
+      nIconIndex=nMissingIconIndex;
 
     if ((nItem=GetTabItemFromParam(hTab, (LPARAM)lpFrame)) != -1)
     {

@@ -81,6 +81,34 @@ $g.Dispose()
 Save-Ico $bmp (Join-Path $outDir 'xml.ico')
 $bmp.Dispose()
 
+# --- run.ico: document with external-open arrow ---
+$c = New-Canvas; $bmp = $c[0]; $g = $c[1]
+$g.FillRectangle($docBrush, 2, 2, 9, 12)
+$g.DrawRectangle($docPen, 2, 2, 9, 12)
+$g.DrawLine($bluePen, 5, 5, 8, 5)
+$g.DrawLine($bluePen, 5, 8, 8, 8)
+$arrowPen = New-Object System.Drawing.Pen($green, 1.8)
+$g.DrawLine($arrowPen, 8, 12, 13, 7)
+$g.DrawLine($arrowPen, 9, 7, 13, 7)
+$g.DrawLine($arrowPen, 13, 7, 13, 11)
+$g.Dispose()
+Save-Ico $bmp (Join-Path $outDir 'run.ico')
+$bmp.Dispose()
+
+# --- missing.ico: red dot for a tab whose file doesn't exist ---
+$c = New-Canvas; $bmp = $c[0]; $g = $c[1]
+$redBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 220, 38, 38))
+$whitePen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 1.4)
+$g.FillEllipse($redBrush, 2, 2, 12, 12)
+$g.DrawEllipse($docPen, 2, 2, 12, 12)
+$g.DrawLine($whitePen, 8, 5, 8, 9)
+$g.DrawLine($whitePen, 8, 11, 8, 12)
+$g.Dispose()
+Save-Ico $bmp (Join-Path $outDir 'missing.ico')
+$bmp.Dispose()
+
 Write-Output "Written $(Join-Path $outDir 'yaml.ico')"
+Write-Output "Written $(Join-Path $outDir 'missing.ico')"
+Write-Output "Written $(Join-Path $outDir 'run.ico')"
 Write-Output "Written $(Join-Path $outDir 'lf.ico')"
 Write-Output "Written $(Join-Path $outDir 'xml.ico')"
