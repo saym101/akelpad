@@ -46,5 +46,5 @@ SEPARATOR
 "Таблица" Call("Scripts::Main", 1, "Markdown.js", "table") Icon("%a\AkelFiles\ICO\Markdown\table.ico")
 "Разделитель" Call("Scripts::Main", 1, "Markdown.js", "hr") Icon("%a\AkelFiles\ICO\Markdown\hr.ico")
 SEPARATOR
-"Показать/скрыть предпросмотр" Call("SidePanel::Main", 3) Icon("%a\AkelFiles\ICO\Markdown\preview.ico")
+"Показать/скрыть боковую панель" Call("SidePanel::Main", 3) Icon("%a\AkelFiles\ICO\Markdown\preview.ico")
 UNSET(64)

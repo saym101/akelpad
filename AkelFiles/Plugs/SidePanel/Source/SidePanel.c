@@ -45,6 +45,10 @@ static int nActiveView = VIEW_FILES;
 static UINT gNotifyMsg = 0;
 
 static wchar_t gRoot[MAX_PATH] = L"";
+static BOOL gProjectMode = FALSE;
+static BOOL bEverShown = FALSE;
+static HWND gLastEdit = NULL;
+static wchar_t gLastFile[MAX_PATH] = L"";
 static FileNode *gFiles = NULL;
 static int gNFiles = 0, gCapFiles = 0;
 static wchar_t (*gLinks)[MAX_PATH] = NULL;
@@ -59,6 +63,8 @@ static void UpdateStructure(BOOL force);
 static void RefreshFiles(void);
 static void OpenProject(void);
 static void SetActiveView(int view);
+static void ShowPanel(BOOL show);
+static void UpdateContext(void);
 
 static BOOL IsExtCallParamValid(LPARAM lParam, int nIndex)
 {
@@ -109,6 +115,77 @@ static void OpenFileInAkel(const wchar_t *path)
     od.pFile = path;
     od.dwFlags = OD_ADT_BINARYERROR | OD_ADT_REGCODEPAGE;
     SendMessageW(hMainWnd, AKD_OPENDOCUMENTW, (WPARAM)NULL, (LPARAM)&od);
+}
+
+static int is_xml_name(const wchar_t *path)
+{
+    static const wchar_t *exts[] = { L".xml", L".xsl", L".xslt", L".svg", L".xhtml", L".config",
+        L".csproj", L".vbproj", L".props", L".targets", L".resx", L".manifest", L".plist",
+        L".xsd", L".wsdl", L".rss", L".atom", L".xaml", L".nuspec", NULL };
+    int i;
+    for (i = 0; exts[i]; i++) if (tail_equals_ci(path, exts[i])) return 1;
+    return 0;
+}
+
+static void ShowPanel(BOOL show)
+{
+    if (!lpDock) return;
+    if (show) {
+        if (lpDock->dwFlags & DKF_HIDDEN) {
+            SendMessageW(hMainWnd, AKD_DOCK, DK_SHOW, (LPARAM)lpDock);
+            bShown = TRUE;
+            SendMessageW(hMainWnd, AKD_RESIZE, 0, 0);
+        }
+    } else {
+        if (!(lpDock->dwFlags & DKF_HIDDEN)) {
+            SendMessageW(hMainWnd, AKD_DOCK, DK_HIDE, (LPARAM)lpDock);
+            bShown = FALSE;
+            SendMessageW(hMainWnd, AKD_RESIZE, 0, 0);
+        }
+    }
+}
+
+static void UpdateContext(void)
+{
+    HWND hEdit = GetActiveEdit();
+    const wchar_t *file = (const wchar_t *)SendMessageW(hMainWnd, AKD_GETFRAMEINFO, FI_FILEW, 0);
+    wchar_t fileBuf[MAX_PATH] = L"";
+    if (file && *file) lstrcpynW(fileBuf, file, MAX_PATH);
+    if (hEdit == gLastEdit && _wcsicmp(fileBuf, gLastFile) == 0) return;
+    gLastEdit = hEdit;
+    lstrcpynW(gLastFile, fileBuf, MAX_PATH);
+
+    /* Without an explicit project, the file tree follows the current file's folder. */
+    if (!gProjectMode) {
+        wchar_t dir[MAX_PATH] = L"";
+        if (fileBuf[0]) {
+            int i, last = -1;
+            for (i = 0; fileBuf[i]; i++) if (fileBuf[i] == L'\\' || fileBuf[i] == L'/') last = i;
+            if (last > 0) {
+                memcpy(dir, fileBuf, (size_t)last * sizeof(wchar_t));
+                dir[last] = 0;
+            } else if (last == 0) lstrcpynW(dir, L"\\", MAX_PATH);
+        }
+        if (_wcsicmp(dir, gRoot) != 0) {
+            lstrcpynW(gRoot, dir, MAX_PATH);
+            RefreshFiles();
+        }
+    }
+
+    if (!fileBuf[0] || is_md_file(fileBuf)) {
+        ShowPanel(TRUE);
+        SetActiveView(VIEW_STRUCT);
+    } else if (is_xml_name(fileBuf)) {
+        ShowPanel(TRUE);
+        SetActiveView(VIEW_XML);
+    } else if (tail_equals_ci(fileBuf, L".yaml") || tail_equals_ci(fileBuf, L".yml")) {
+        ShowPanel(TRUE);
+        SetActiveView(VIEW_YAML);
+    } else if (gProjectMode) {
+        ShowPanel(TRUE);
+    } else {
+        ShowPanel(FALSE);
+    }
 }
 
 static void JumpToLine(HWND hEdit, int line0)
@@ -340,14 +417,11 @@ static void RefreshFiles(void)
         return;
     }
     wsprintfW(index, L"%s\\INDEX.md", gRoot);
-    if (GetFileAttributesW(index) != INVALID_FILE_ATTRIBUTES) {
+    if (gProjectMode && GetFileAttributesW(index) != INVALID_FILE_ATTRIBUTES) {
         gHasIndex = 1;
         ParseIndexLinks(index);
     }
-    {
-        const wchar_t *p = wcsrchr(gRoot, L'\\');
-        lstrcpynW(rootName, p ? p + 1 : gRoot, MAX_PATH);
-    }
+    lstrcpynW(rootName, gRoot, MAX_PATH);
     {
         TVINSERTSTRUCTW tvis;
         ZeroMemory(&tvis, sizeof(tvis));
@@ -525,6 +599,8 @@ static void OpenProject(void)
         int l = (int)wcslen(gRoot);
         while (l > 3 && (gRoot[l - 1] == L'\\' || gRoot[l - 1] == L'/')) gRoot[--l] = 0;
     }
+    gProjectMode = TRUE;
+    ShowPanel(TRUE);
     RefreshFiles();
     SetActiveView(VIEW_FILES);
     wsprintfW(index, L"%s\\INDEX.md", gRoot);
@@ -670,12 +746,12 @@ static LRESULT CALLBACK DockProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     if (msg == WM_ERASEBKGND) return 1;
     if (msg == WM_TIMER) {
         EnsureEmbedded();
-        if (!bShownOnce && lpDock) {
-            bShownOnce = TRUE;
-            SendMessageW(hMainWnd, AKD_DOCK, DK_SHOW, (LPARAM)lpDock);
-            bShown = TRUE;
-            SendMessageW(hMainWnd, AKD_RESIZE, 0, 0);
+        if (!bEverShown && lpDock) {
+            bEverShown = TRUE;
+            UpdateContext();
             LayoutContent();
+        } else {
+            UpdateContext();
         }
         if (nActiveView == VIEW_STRUCT) UpdateStructure(FALSE);
         return 0;
@@ -914,17 +990,14 @@ void __declspec(dllexport) Main(PLUGINDATA *pd)
         INT_PTR action = IsExtCallParamValid(pd->lParam, 1) ? GetExtCallParam(pd->lParam, 1) : 0;
         if (!bInitMain) { CreateUi(); bInitMain = TRUE; }
         if (action == 1) OpenProject();
-        else if (action == 2) SetActiveView(VIEW_FILES);
+        else if (action == 2) { ShowPanel(TRUE); SetActiveView(VIEW_FILES); }
         else if (action == 3) {
-            if (nActiveView == VIEW_PREVIEW) SetActiveView(VIEW_FILES);
-            else SetActiveView(VIEW_PREVIEW);
+            if (lpDock && (lpDock->dwFlags & DKF_HIDDEN)) ShowPanel(TRUE);
+            else ShowPanel(FALSE);
         }
-        else if (action == 4) {
-            if (nActiveView == VIEW_XML) SetActiveView(VIEW_FILES);
-            else SetActiveView(VIEW_XML);
-        }
-        else if (action == 5) CallCheckYaml();
-        else if (action == 6) SetActiveView(VIEW_STRUCT);
+        else if (action == 4) { ShowPanel(TRUE); SetActiveView(VIEW_XML); }
+        else if (action == 5) { ShowPanel(TRUE); CallCheckYaml(); }
+        else if (action == 6) { ShowPanel(TRUE); SetActiveView(VIEW_STRUCT); }
         pd->nUnload = UD_NONUNLOAD_UNCHANGE;
         return;
     }
