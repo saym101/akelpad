@@ -27,6 +27,7 @@
 - **Подсветка и CodeFold**: `md.coder` (заголовки `#`–`######` различаются цветом/фоном/начертанием, работают и с пробелом, и с табуляцией), `sh.coder` (POSIX-функции), `yaml.coder`, `csv.coder`, `conf.coder`, `log.coder`, `txt.coder`; тема `Fork Light` (`scripts/coder-vivid-theme.py`).
 - **Запуск во внешней программе** — кнопка «Запустить в связанной программе» (`RunFile.dll`): `ShellExecute` по системному сопоставлению (`.bat`/`.cmd` → консоль, `.html` → браузер и т.д.); при изменённом файле предлагает сохранить.
 - **Копирование с LF** — кнопка «Копировать в буфер с LF (для Linux)» (`CopyLF.js`): выделение или весь документ копируется с Unix-переводами строк, без `\r`.
+- **Таблицы (`TableEdit`)** — кнопка «Редактор таблиц» (`TableEdit::Main`, 1) открывает диалог-сетку (по умолчанию 5×20; существующая GFM/HTML-таблица под курсором или выделенная таблица открывается для правки): добавление/удаление строк и столбцов, объединение и разъединение ячеек (клик по первой, Shift+клик по последней), выравнивание Л/Ц/П, цвет ячеек, ширина столбца. Сохранение — в Markdown (GFM) или HTML-таблицу (`<table>` с цветами, объединениями и шириной столбцов). Кнопка «Выровнять выделенные строки по столбцам» (`TableEdit::Main`, 2) выравнивает выделенные строки по табам или 2+ пробелам (одиночный пробел остаётся внутри ячейки) — удобно для «рваных» списков в `.txt`/`.md`.
 - **Один экземпляр и вкладки**: `SingleOpenProgram=1`, `SingleOpenFile=1` — файлы открываются вкладками в одном окне, повторное открытие активирует существующую вкладку.
 - **Пропавший файл**: если файл удалён или переименована его папка, вкладка остаётся, на иконке появляется красная точка; `Ctrl+S` пересоздаёт файл по тому же пути; при закрытии предлагается сохранить.
 - **Сохранение нового файла**: имя подставляется из первой строки (отбрасывается всё до первой буквы, недопустимые символы заменяются пробелами, имя без расширения ограничено 20 символами, добавляется `.md`); новые файлы — UTF-8 без BOM; расширение по умолчанию — `.md`.
@@ -47,7 +48,7 @@
   -ScriptsDll C:\Dev\akelpad-research\plugsx64\Plugs\Scripts.dll
 ```
 
-Что собирается: `AkelPad.exe`, языковые модули `Russian.dll` / `English.dll`, плагины с MinGW makefile (`Coder`, `ContextMenu`, `ToolBar`, `Diff`, `MdPreview`, `YamlCheck`, `XmlTree`, `SidePanel`, `RunFile` и др.).
+Что собирается: `AkelPad.exe`, языковые модули `Russian.dll` / `English.dll`, плагины с MinGW makefile (`Coder`, `ContextMenu`, `ToolBar`, `Diff`, `MdPreview`, `YamlCheck`, `XmlTree`, `SidePanel`, `RunFile`, `TableEdit` и др.).
 `Scripts.dll` под MinGW не собирается (нужны MIDL/ML64) — берётся готовый x64 из PlugsPack или указывается через `-ScriptsDll`.
 
 Проверка скрипта Markdown без редактора:
@@ -98,6 +99,7 @@ A lightweight personal fork of **AkelPad** for Windows: fast startup, low memory
 - **Highlighting and CodeFold**: `md.coder` (heading levels `#`–`######` differ by color/background/weight; space and tab after hashes work), `sh.coder` (POSIX functions), `yaml.coder`, `csv.coder`, `conf.coder`, `log.coder`, `txt.coder`; `Fork Light` theme (`scripts/coder-vivid-theme.py`).
 - **Run in external application** — “Run in associated application” (`RunFile.dll`): `ShellExecute` through the system association (`.bat`/`.cmd` → console, `.html` → default browser, etc.); offers to save a modified file first.
 - **Copy with LF** — “Copy to clipboard with LF (for Linux)” (`CopyLF.js`): copies the selection or whole document with Unix LF only, no `\r`.
+- **Tables (`TableEdit`)** — the “Table editor” button (`TableEdit::Main`, 1) opens a grid dialog (5×20 by default; an existing GFM/HTML table under the caret or selected is opened for editing): add/delete rows and columns, merge/split cells (click first cell, Shift+click last), align left/center/right, cell color, column width. Saves as Markdown (GFM) or an HTML table (`<table>` with colors, merges and column widths). The “Align selected lines by columns” button (`TableEdit::Main`, 2) aligns selected lines by tabs or 2+ spaces (a single space stays inside the cell) — handy for ragged lists in `.txt`/`.md`.
 - **Single instance / tabs**: `SingleOpenProgram=1`, `SingleOpenFile=1` — files open as tabs in one window, reopening an already open file activates its tab.
 - **Missing files**: if a file is deleted or its folder renamed, the tab stays open with a red-dot icon; `Ctrl+S` recreates the file at the same path; closing the tab prompts to save.
 - **Saving new files**: name is suggested from the first line (everything before the first letter is dropped, invalid characters become spaces, base name limited to 20 characters, `.md` appended); new files are UTF-8 without BOM; default extension is `.md`.
@@ -118,7 +120,7 @@ Build and stage a portable test directory:
   -ScriptsDll C:\Dev\akelpad-research\plugsx64\Plugs\Scripts.dll
 ```
 
-Built targets: `AkelPad.exe`, language modules `Russian.dll` / `English.dll`, and plugins with a MinGW makefile (`Coder`, `ContextMenu`, `ToolBar`, `Diff`, `MdPreview`, `YamlCheck`, `XmlTree`, `SidePanel`, `RunFile`, etc.).
+Built targets: `AkelPad.exe`, language modules `Russian.dll` / `English.dll`, and plugins with a MinGW makefile (`Coder`, `ContextMenu`, `ToolBar`, `Diff`, `MdPreview`, `YamlCheck`, `XmlTree`, `SidePanel`, `RunFile`, `TableEdit`, etc.).
 `Scripts.dll` is not built by MinGW (requires MIDL/ML64) — use the prebuilt x64 binary from PlugsPack via `-ScriptsDll`.
 
 Markdown script tests:

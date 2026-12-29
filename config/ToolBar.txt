@@ -25,6 +25,8 @@ SEPARATOR
 "Копировать в буфер с LF (для Linux)" Call("Scripts::Main", 1, "CopyLF.js") Icon("%a\AkelFiles\ICO\Tools\lf.ico")
 "XML-дерево (показать/скрыть)" Call("SidePanel::Main", 4) Icon("%a\AkelFiles\ICO\Tools\xml.ico")
 "Запустить в связанной программе" Call("RunFile::Main", 1) Icon("%a\AkelFiles\ICO\Tools\run.ico")
+"Редактор таблиц" Call("TableEdit::Main", 1) Icon("%a\AkelFiles\ICO\Tools\table.ico")
+"Выровнять выделенные строки по столбцам" Call("TableEdit::Main", 2) Icon("%a\AkelFiles\ICO\Tools\align.ico")
 SEPARATOR
 "Открыть проект" Call("SidePanel::Main", 1) Icon("%a\AkelFiles\ICO\Tools\project.ico")
 "Показать/скрыть боковую панель" Call("SidePanel::Main", 3) Icon("%a\AkelFiles\ICO\Markdown\preview.ico")

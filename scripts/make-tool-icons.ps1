@@ -131,7 +131,33 @@ $g.Dispose()
 Save-Ico $bmp (Join-Path $outDir 'unlinked.ico')
 $bmp.Dispose()
 
+# --- table.ico: small grid table ---
+$c = New-Canvas; $bmp = $c[0]; $g = $c[1]
+$gridPen = New-Object System.Drawing.Pen($accent, 1.2)
+$g.FillRectangle($docBrush, 1, 2, 14, 12)
+$g.DrawRectangle($gridPen, 1, 2, 14, 12)
+$g.DrawLine($gridPen, 1, 6, 15, 6)
+$g.DrawLine($gridPen, 1, 10, 15, 10)
+$g.DrawLine($gridPen, 6, 2, 6, 14)
+$g.DrawLine($gridPen, 11, 2, 11, 14)
+$g.Dispose()
+Save-Ico $bmp (Join-Path $outDir 'table.ico')
+$bmp.Dispose()
+
+# --- align.ico: columns of aligned text ---
+$c = New-Canvas; $bmp = $c[0]; $g = $c[1]
+$lineBrush = New-Object System.Drawing.SolidBrush($accent)
+$g.FillRectangle($lineBrush, 1, 3, 5, 2); $g.FillRectangle($lineBrush, 8, 3, 4, 2); $g.FillRectangle($lineBrush, 14, 3, 1, 2)
+$g.FillRectangle($lineBrush, 1, 7, 3, 2); $g.FillRectangle($lineBrush, 8, 7, 6, 2)
+$g.FillRectangle($lineBrush, 1, 11, 6, 2); $g.FillRectangle($lineBrush, 8, 11, 3, 2); $g.FillRectangle($lineBrush, 14, 11, 1, 2)
+$g.DrawLine($gridPen, 7, 1, 7, 15)
+$g.Dispose()
+Save-Ico $bmp (Join-Path $outDir 'align.ico')
+$bmp.Dispose()
+
 Write-Output "Written $(Join-Path $outDir 'yaml.ico')"
+Write-Output "Written $(Join-Path $outDir 'table.ico')"
+Write-Output "Written $(Join-Path $outDir 'align.ico')"
 Write-Output "Written $(Join-Path $outDir 'project.ico')"
 Write-Output "Written $(Join-Path $outDir 'unlinked.ico')"
 Write-Output "Written $(Join-Path $outDir 'missing.ico')"
