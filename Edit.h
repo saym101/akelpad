@@ -5,9 +5,9 @@
 //// Defines
 
 #ifdef _WIN64
-  #define APP_ABOUT_VERSIONW        L"AkelPad 4.11.0 (x64) fork"
+  #define APP_ABOUT_VERSIONW        L"AkelPad 4.12.0 (x64) fork"
 #else
-  #define APP_ABOUT_VERSIONW        L"AkelPad 4.11.0 (x86) fork"
+  #define APP_ABOUT_VERSIONW        L"AkelPad 4.12.0 (x86) fork"
 #endif
 #ifdef AKELPAD_DLLBUILD
   #define APP_MAIN_CLASSA            "AkelPad4 Library"
