@@ -1,4 +1,5 @@
-#define RC_AKELPADID 4,10,0,0
+#define RC_AKELPADID 4,11,0,0
+#define RC_AKELPADID_STR "4, 11, 0, 0"
 
 #if !defined(RC_EXEVERSION_INCLUDED) && !defined(DLL_VERSION_INCLUDED)
   #if defined(RC_EXEVERSION)
